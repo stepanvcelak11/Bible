@@ -17,7 +17,7 @@ import '../reader/presentation/reader_screen.dart';
 import '../search/presentation/search_screen.dart';
 import '../today/presentation/today_screen.dart';
 import '../translations/application/translation_controller.dart';
-import '../prep/presentation/prep_screen.dart' show PrepEditorScreen;
+import '../prep/presentation/prep_screen.dart' show PrepEditorScreen, newPrep;
 import '../prep/application/prep_controller.dart' show prepProvider;
 import 'quick_access.dart';
 import 'quick_add.dart';
@@ -135,6 +135,56 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Panely rozdělené obrazovky prohozené (dvojklikem na předěl).
   late bool _swapped = ref.read(appPreferencesProvider).splitSwapped;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  /// Klávesové zkratky (počítač, tablet s klávesnicí): Ctrl/⌘ + klávesa.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || !mounted) return false;
+    final keys = HardwareKeyboard.instance;
+    if (!(keys.isControlPressed || keys.isMetaPressed) || keys.isAltPressed) {
+      return false;
+    }
+    // Ne v otevřeném okně (dialog, list) – tam mají klávesy svůj význam.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused != null && ModalRoute.of(focused) is PopupRoute) return false;
+    final k = e.logicalKey;
+    void tab(AppTab t) => _select(t);
+    if (k == LogicalKeyboardKey.keyK || k == LogicalKeyboardKey.keyF) {
+      tab(AppTab.search);
+    } else if (k == LogicalKeyboardKey.keyJ) {
+      showQuickAdd(context);
+    } else if (k == LogicalKeyboardKey.keyN && !keys.isShiftPressed) {
+      newPrep(context, ref);
+    } else if (k == LogicalKeyboardKey.backslash) {
+      ref.read(splitViewProvider.notifier).toggle();
+    } else if (k == LogicalKeyboardKey.slash) {
+      showShortcutsHelp(context);
+    } else if (_digitTabs[k] case final t?) {
+      tab(t);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  static final _digitTabs = {
+    LogicalKeyboardKey.digit1: AppTab.today,
+    LogicalKeyboardKey.digit2: AppTab.bible,
+    LogicalKeyboardKey.digit3: AppTab.study,
+    LogicalKeyboardKey.digit4: AppTab.search,
+    LogicalKeyboardKey.digit5: AppTab.journal,
+  };
 
   /// Obnoví uložené rozložení (z obrazovky Dnes).
   void _applyWorkspace(Workspace w) {
@@ -931,3 +981,40 @@ class _CompanionButton extends StatelessWidget {
     );
   }
 }
+
+/// Přehled klávesových zkratek (Ctrl+/).
+Future<void> showShortcutsHelp(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (c) => AlertDialog(
+    title: const Text(S.shortcuts),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (keys, what) in S.shortcutList)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 120,
+                    child: Text(
+                      keys,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(child: Text(what)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(c).pop(),
+        child: const Text(S.close),
+      ),
+    ],
+  ),
+);

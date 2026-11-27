@@ -146,6 +146,11 @@ class GuideScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(S.guide),
         actions: [
+          IconButton(
+            tooltip: S.shortcuts,
+            icon: const Icon(Icons.keyboard_outlined),
+            onPressed: () => showShortcutsHelp(context),
+          ),
           // Přehled novinek se už sám neukazuje – je k otevření tady.
           TextButton.icon(
             onPressed: () => showWhatsNew(context),

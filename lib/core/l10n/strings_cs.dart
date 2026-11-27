@@ -716,6 +716,16 @@ abstract final class S {
   static const splitCompanion = 'Co je vedle';
   static const workspace = 'Rozložení';
   static const quickAdd = 'Rychle zapsat';
+  static const shortcuts = 'Klávesové zkratky';
+  static const shortcutList = [
+    ('Ctrl + K', 'Hledat'),
+    ('Ctrl + J', 'Rychle zapsat (poznámka, modlitba, nápad)'),
+    ('Ctrl + N', 'Nová příprava'),
+    ('Ctrl + 1 až 5', 'Dnes, Bible, Studium, Hledat, Deník'),
+    ('Ctrl + \\', 'Rozdělit obrazovku / zrušit rozdělení'),
+    ('← →', 'Předchozí / další kapitola (v Bibli)'),
+    ('Ctrl + /', 'Tento přehled'),
+  ];
   static const quickAddShort = 'Zapsat';
   static const quickNote = 'Poznámka';
   static const quickPrayer = 'Modlitba';

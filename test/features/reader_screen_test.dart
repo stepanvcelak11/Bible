@@ -24,6 +24,7 @@ import 'package:bible_reader/features/shell/home_shell.dart';
 import 'package:bible_reader/features/reader/presentation/reader_screen.dart';
 import 'package:bible_reader/features/prep/application/prep_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bible_reader/features/translations/application/translation_controller.dart';
@@ -139,6 +140,23 @@ void main() {
     ))!;
     expect(notes.single.body, 'Bůh miluje svět');
     expect(notes.single.ref, const VerseRef(43, 3, 16));
+  });
+
+  appTest('klávesové zkratky', (tester) async {
+    await pumpApp(tester, openBible: false);
+    Future<void> ctrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester);
+    }
+
+    await ctrl(LogicalKeyboardKey.digit3);
+    expect(container.read(shellTabProvider), AppTab.study);
+    await ctrl(LogicalKeyboardKey.keyK);
+    expect(container.read(shellTabProvider), AppTab.search);
+    await ctrl(LogicalKeyboardKey.keyJ);
+    expect(find.text('Rychle zapsat'), findsWidgets);
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

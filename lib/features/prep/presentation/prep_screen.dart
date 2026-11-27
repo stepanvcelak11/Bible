@@ -344,6 +344,10 @@ class _PrepListScreenState extends ConsumerState<PrepListScreen> {
   }
 }
 
+/// Nová příprava odkudkoli (např. klávesová zkratka).
+Future<void> newPrep(BuildContext context, WidgetRef ref) =>
+    _newPrep(context, ref);
+
 Future<void> _newPrep(BuildContext context, WidgetRef ref) async {
   final title = TextEditingController();
   var kind = PrepKind.sermon;

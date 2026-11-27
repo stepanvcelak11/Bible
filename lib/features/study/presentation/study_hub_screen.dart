@@ -30,6 +30,7 @@ import '../../today/presentation/timeline_screen.dart';
 import '../../content/presentation/family_tree_screen.dart';
 import '../../prayer/presentation/lectio_screen.dart';
 import '../../translations/presentation/library_screen.dart';
+import '../../settings/application/ui_visibility.dart';
 import 'book_intros_screen.dart';
 import 'courses_screen.dart';
 import 'study_pack_screen.dart';
@@ -61,6 +62,12 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen> {
     final memoryLearned = memory.where((m) => m.learned).length;
 
     Widget header(String title) => SectionLabel(title);
+    // Co si člověk skryl v Nastavení → Co zobrazovat.
+    final hidden = ref.watch(hiddenPartsProvider);
+    List<_Entry> visible(List<_Entry> l) => [
+      for (final e in l)
+        if (!hidden.contains(studyPartKey(e.title))) e,
+    ];
 
     // Barevné dlaždice: na telefonu dva sloupce, na tabletu tři až čtyři.
     final width = MediaQuery.sizeOf(context).width;
@@ -336,13 +343,63 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen> {
     ];
     // Rozdělení do skupin podle toho, k čemu nástroj slouží.
     final groups = [
-      (
-        S.toolsContext,
-        [more[0], more[1], more[2], more[3], more[4], more[5], more[13]],
-      ),
-      (S.toolsPrayer, [more[9], more[10], more[11], more[8]]),
-      (S.toolsPlanning, [more[6], more[12], more[7], more[14]]),
+      for (final (title, entries) in [
+        (
+          S.toolsContext,
+          [more[0], more[1], more[2], more[3], more[4], more[5], more[13]],
+        ),
+        (S.toolsPrayer, [more[9], more[10], more[11], more[8]]),
+        (S.toolsPlanning, [more[6], more[12], more[7], more[14]]),
+      ])
+        if (visible(entries) case final v when v.isNotEmpty) (title, v),
     ];
+    final explore = visible([
+      _Entry(
+        Icons.lightbulb_outline,
+        const Color(0xFFB0603A),
+        S.topics,
+        topicsCount == null ? S.topicsHint : S.topicsCount(topicsCount),
+        () => _push(const TopicsScreen()),
+      ),
+      _Entry(
+        Icons.auto_stories_outlined,
+        const Color(0xFFB0813B),
+        S.exploreIntros,
+        S.introsShort,
+        () => _push(const BookIntrosScreen()),
+      ),
+      _Entry(
+        Icons.diversity_3_outlined,
+        const Color(0xFF8C4A6B),
+        S.people,
+        peopleCount == null ? S.peopleHint : S.peopleCount(peopleCount),
+        () => _push(const PeopleScreen()),
+      ),
+      _Entry(
+        Icons.favorite_border,
+        const Color(0xFFC0504D),
+        S.situations,
+        situations.isEmpty
+            ? S.situationsShort
+            : S.allSituationsCount(situations.length),
+        () => _push(const SituationsScreen()),
+      ),
+      _Entry(
+        Icons.map_outlined,
+        const Color(0xFF3F7CAC),
+        S.exploreMaps,
+        S.mapsShort,
+        () => openMaps(context),
+      ),
+      _Entry(
+        Icons.view_timeline_outlined,
+        const Color(0xFF6B7A3A),
+        S.timeline,
+        S.timelineShort,
+        () => _push(const TimelineScreen()),
+      ),
+    ]);
+    final courses = !hidden.contains('study.courses');
     final iconColumns = width >= 700 ? 7 : 4;
     Widget mini(_Entry e) => InkWell(
       onTap: e.onTap,
@@ -408,110 +465,68 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen> {
               ),
             ],
             // --- Rozečtené: jen když něco opravdu běží ---------------------
-            if (course != null || hasPlan) ...[
+            if ((courses && course != null) || hasPlan) ...[
               header(S.studyContinue),
-              if (course != null) const CourseContinueCard(),
-              if (course != null && hasPlan) const SizedBox(height: 10),
+              if (courses && course != null) const CourseContinueCard(),
+              if (courses && course != null && hasPlan)
+                const SizedBox(height: 10),
               if (hasPlan) const PlanCard(),
             ],
             // --- Kurzy ---------------------------------------------------
-            SectionLabel(
-              S.studyStepByStep,
-              action: S.all,
-              onAction: () => openCourses(context),
-            ),
-            const CoursesShelf(),
+            if (courses) ...[
+              SectionLabel(
+                S.studyStepByStep,
+                action: S.all,
+                onAction: () => openCourses(context),
+              ),
+              const CoursesShelf(),
+            ],
             // --- Hlavní místa ke čtení a objevování ------------------------
-            header(S.studyExplore),
-            group([
-              _Entry(
-                Icons.lightbulb_outline,
-                const Color(0xFFB0603A),
-                S.topics,
-                topicsCount == null ? S.topicsHint : S.topicsCount(topicsCount),
-                () => _push(const TopicsScreen()),
-              ),
-              _Entry(
-                Icons.auto_stories_outlined,
-                const Color(0xFFB0813B),
-                S.exploreIntros,
-                S.introsShort,
-                () => _push(const BookIntrosScreen()),
-              ),
-              _Entry(
-                Icons.diversity_3_outlined,
-                const Color(0xFF8C4A6B),
-                S.people,
-                peopleCount == null ? S.peopleHint : S.peopleCount(peopleCount),
-                () => _push(const PeopleScreen()),
-              ),
-              _Entry(
-                Icons.favorite_border,
-                const Color(0xFFC0504D),
-                S.situations,
-                situations.isEmpty
-                    ? S.situationsShort
-                    : S.allSituationsCount(situations.length),
-                () => _push(const SituationsScreen()),
-              ),
-              _Entry(
-                Icons.map_outlined,
-                const Color(0xFF3F7CAC),
-                S.exploreMaps,
-                S.mapsShort,
-                () => openMaps(context),
-              ),
-              _Entry(
-                Icons.view_timeline_outlined,
-                const Color(0xFF6B7A3A),
-                S.timeline,
-                S.timelineShort,
-                () => _push(const TimelineScreen()),
-              ),
-            ]),
+            if (explore.isNotEmpty) ...[header(S.studyExplore), group(explore)],
             // --- Všechno ostatní jako ikony ------------------------------
-            header(S.studyMoreTools),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final (gi, (title, entries)) in groups.indexed) ...[
-                      if (gi > 0)
-                        Divider(
-                          height: 18,
-                          indent: 10,
-                          endIndent: 10,
-                          color: palette.cardBorder,
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-                        child: Text(
-                          title,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: palette.muted,
-                            fontWeight: FontWeight.w700,
+            if (groups.isNotEmpty) header(S.studyMoreTools),
+            if (groups.isNotEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (gi, (title, entries)) in groups.indexed) ...[
+                        if (gi > 0)
+                          Divider(
+                            height: 18,
+                            indent: 10,
+                            endIndent: 10,
+                            color: palette.cardBorder,
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                          child: Text(
+                            title,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: palette.muted,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                      for (var i = 0; i < entries.length; i += iconColumns)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var j = i; j < i + iconColumns; j++)
-                              Expanded(
-                                child: j < entries.length
-                                    ? mini(entries[j])
-                                    : const SizedBox.shrink(),
-                              ),
-                          ],
-                        ),
+                        for (var i = 0; i < entries.length; i += iconColumns)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var j = i; j < i + iconColumns; j++)
+                                Expanded(
+                                  child: j < entries.length
+                                      ? mini(entries[j])
+                                      : const SizedBox.shrink(),
+                                ),
+                            ],
+                          ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

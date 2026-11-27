@@ -19,6 +19,7 @@ import '../today/presentation/today_screen.dart';
 import '../translations/application/translation_controller.dart';
 import '../prep/presentation/prep_screen.dart' show PrepEditorScreen, newPrep;
 import '../prep/application/prep_controller.dart' show prepProvider;
+import '../settings/application/ui_visibility.dart';
 import 'quick_access.dart';
 import 'quick_add.dart';
 
@@ -170,7 +171,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ref.read(splitViewProvider.notifier).toggle();
     } else if (k == LogicalKeyboardKey.slash) {
       showShortcutsHelp(context);
-    } else if (_digitTabs[k] case final t?) {
+    } else if (_digitTabs[k] case final t?
+        when !ref.read(hiddenPartsProvider).contains('tab.${t.name}')) {
       tab(t);
     } else {
       return false;
@@ -390,6 +392,24 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final tab = ref.watch(shellTabProvider);
     final split = ref.watch(splitViewProvider);
     final companion = ref.watch(companionTabProvider);
+    final hidden = ref.watch(hiddenPartsProvider);
+    // Skrytá sekce nemůže zůstat otevřená → Bible.
+    if (hidden.contains('tab.${tab.name}')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final next = AppTab.values
+            .where(
+              (t) => t != AppTab.bible && !hidden.contains('tab.${t.name}'),
+            )
+            .firstOrNull;
+        if (split && next != null) {
+          ref.read(shellTabProvider.notifier).select(next);
+        } else {
+          ref.read(splitViewProvider.notifier).set(false);
+          ref.read(shellTabProvider.notifier).select(AppTab.bible);
+        }
+      });
+    }
     ref.listen(workspaceRequestProvider, (_, w) {
       if (w == null) return;
       ref.read(workspaceRequestProvider.notifier).done();
@@ -427,6 +447,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               child: hideRail
                   ? const SizedBox(height: double.infinity)
                   : _SideRail(
+                      hidden: hidden,
                       current: tab,
                       split: split,
                       companion: companion,
@@ -493,6 +514,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               duration: const Duration(milliseconds: 280),
               curve: Curves.easeOutCubic,
               child: _NavBar(
+                hidden: hidden,
                 current: tab,
                 split: split,
                 companion: companion,
@@ -517,6 +539,7 @@ const _navItems = [
 /// Boční navigace pro široký displej.
 class _SideRail extends StatelessWidget {
   const _SideRail({
+    required this.hidden,
     required this.current,
     required this.split,
     required this.companion,
@@ -526,6 +549,8 @@ class _SideRail extends StatelessWidget {
     required this.onSaveLayout,
   });
 
+  /// Skryté sekce (Nastavení → Co zobrazovat).
+  final Set<String> hidden;
   final AppTab current;
   final bool split;
   final AppTab companion;
@@ -580,18 +605,19 @@ class _SideRail extends StatelessWidget {
             ),
           ),
           for (final (tab, icon, activeIcon, label) in _navItems)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: SizedBox(
-                height: 62,
-                child: _NavItem(
-                  icon: tab == current ? activeIcon : icon,
-                  label: label,
-                  selected: tab == current || (split && tab == companion),
-                  onTap: () => onSelect(tab),
+            if (!hidden.contains('tab.${tab.name}'))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SizedBox(
+                  height: 62,
+                  child: _NavItem(
+                    icon: tab == current ? activeIcon : icon,
+                    label: label,
+                    selected: tab == current || (split && tab == companion),
+                    onTap: () => onSelect(tab),
+                  ),
                 ),
               ),
-            ),
           const Spacer(),
           // V rozdělené obrazovce: co je vedle (velké, dobře trefitelné).
           if (split)
@@ -630,12 +656,14 @@ class _SideRail extends StatelessWidget {
 
 class _NavBar extends StatelessWidget {
   const _NavBar({
+    required this.hidden,
     required this.current,
     required this.onSelect,
     this.split = false,
     this.companion = AppTab.bible,
   });
 
+  final Set<String> hidden;
   final AppTab current;
   final bool split;
   final AppTab companion;
@@ -681,14 +709,15 @@ class _NavBar extends StatelessWidget {
             child: Row(
               children: [
                 for (final (tab, icon, activeIcon, label) in _items)
-                  Expanded(
-                    child: _NavItem(
-                      icon: tab == current ? activeIcon : icon,
-                      label: label,
-                      selected: tab == current || (split && tab == companion),
-                      onTap: () => onSelect(tab),
+                  if (!hidden.contains('tab.${tab.name}'))
+                    Expanded(
+                      child: _NavItem(
+                        icon: tab == current ? activeIcon : icon,
+                        label: label,
+                        selected: tab == current || (split && tab == companion),
+                        onTap: () => onSelect(tab),
+                      ),
                     ),
-                  ),
                 // Rychle zapsat – užší tlačítko na konci lišty.
                 SizedBox(
                   width: 52,

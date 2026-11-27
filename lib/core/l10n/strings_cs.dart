@@ -716,6 +716,18 @@ abstract final class S {
   static const splitCompanion = 'Co je vedle';
   static const workspace = 'Rozložení';
   static const quickAdd = 'Rychle zapsat';
+  static const uiVisibility = 'Co zobrazovat';
+  static const uiVisibilityHint =
+      'Skrýt sekce, karty a nástroje, které nepoužíváte';
+  static const uiVisibilityIntro =
+      'Vyberte si, co chcete v aplikaci vidět. Skryté nikam nezmizí – '
+      'kdykoli je tu zase zapnete. Bible je vidět vždy.';
+  static const uiPresetAll = 'Všechno';
+  static const uiPresetSimpler = 'Jednodušší (čtení, kázání, modlitba)';
+  static const uiGroupSections = 'Sekce v navigaci';
+  static const uiGroupToday = 'Obrazovka Dnes';
+  static const uiGroupStudyMain = 'Studium – hlavní';
+  static const uiGroupStudyTools = 'Studium – další nástroje';
   static const shortcuts = 'Klávesové zkratky';
   static const shortcutList = [
     ('Ctrl + K', 'Hledat'),

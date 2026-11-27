@@ -96,6 +96,11 @@ class AppPreferences {
   bool get splitView => _prefs.getBool(_splitView) ?? false;
   Future<void> setSplitView(bool value) => _prefs.setBool(_splitView, value);
 
+  /// Skryté části aplikace (viz `UiPart`).
+  List<String> get hiddenParts => _prefs.getStringList('ui.hidden') ?? const [];
+  Future<void> setHiddenParts(List<String> value) =>
+      _prefs.setStringList('ui.hidden', value);
+
   /// Uložená rozložení obrazovky (JSON, viz `Workspace`).
   List<String> get workspaces =>
       _prefs.getStringList('shell.workspaces') ?? const [];
@@ -267,6 +272,7 @@ class AppPreferences {
     'prep.layout',
     'prep.slideMode',
     'prep.tapZones',
+    'ui.hidden',
   ];
 
   Map<String, Object?> exportSettings() => {
@@ -341,6 +347,10 @@ class AppPreferences {
     if (json['prep.tapZones'] case final bool v
         when !_prefs.containsKey('prep.tapZones')) {
       await _prefs.setBool('prep.tapZones', v);
+    }
+    if (json['ui.hidden'] case final List<Object?> v
+        when !_prefs.containsKey('ui.hidden')) {
+      await _prefs.setStringList('ui.hidden', strings(v));
     }
     return n;
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../settings/application/ui_visibility.dart';
 import '../../shell/quick_access.dart';
 
 import 'package:share_plus/share_plus.dart';
@@ -70,20 +71,28 @@ class TodayScreen extends ConsumerWidget {
 
     // Na telefonu jdou oba seznamy pod sebou; na tabletu jsou to dva
     // zhruba stejně vysoké sloupce.
-    const reading = [
-      InstallBanner(padding: EdgeInsets.only(top: 16)),
-      QuickAccessSection(),
-      SectionLabel(S.myReading),
-      MyReadingCard(),
-      _SituationsStrip(),
-      ForTodaySection(),
+    // Co si člověk skryl v Nastavení → Co zobrazovat.
+    final hidden = ref.watch(hiddenPartsProvider);
+    bool show(String key) => !hidden.contains(key);
+    final reading = [
+      const InstallBanner(padding: EdgeInsets.only(top: 16)),
+      if (show('today.quick')) const QuickAccessSection(),
+      if (show('today.reading')) ...const [
+        SectionLabel(S.myReading),
+        MyReadingCard(),
+      ],
+      if (show('today.situations')) const _SituationsStrip(),
+      if (show('today.forToday')) const ForTodaySection(),
     ];
-    const more = [
-      SectionLabel(S.todayStudy),
-      FactOfDayCard(),
-      SizedBox(height: 10),
-      CourseContinueCard(),
+    final more = [
+      if (show('today.study')) ...const [
+        SectionLabel(S.todayStudy),
+        FactOfDayCard(),
+        SizedBox(height: 10),
+        CourseContinueCard(),
+      ],
     ];
+    final verse = show('today.verse');
 
     final compact = isCompactHeight(context);
     final settingsButton = IconButton(
@@ -110,11 +119,13 @@ class TodayScreen extends ConsumerWidget {
               ],
             ),
           ),
-        if (compact)
+        if (compact && verse)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: _VerseOfDayCard(),
           )
+        else if (compact)
+          const SizedBox.shrink()
         else
           Stack(
             children: [
@@ -187,7 +198,11 @@ class TodayScreen extends ConsumerWidget {
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(20, heroHeight - 92, 20, 0),
-                child: twoColumns
+                child: !verse
+                    // Bez verše dne: jen místo, aby obsah nezačínal
+                    // přes obrázek.
+                    ? const SizedBox(height: 60)
+                    : twoColumns
                     ? LayoutBuilder(
                         builder: (context, c) => Align(
                           alignment: Alignment.centerLeft,
@@ -204,7 +219,7 @@ class TodayScreen extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: twoColumns
-              ? const Row(
+              ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
@@ -213,7 +228,7 @@ class TodayScreen extends ConsumerWidget {
                         children: reading,
                       ),
                     ),
-                    SizedBox(width: gutter),
+                    const SizedBox(width: gutter),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -222,7 +237,7 @@ class TodayScreen extends ConsumerWidget {
                     ),
                   ],
                 )
-              : const Column(
+              : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [...reading, ...more],
                 ),

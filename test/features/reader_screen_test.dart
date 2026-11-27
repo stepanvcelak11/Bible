@@ -33,6 +33,8 @@ import 'package:bible_reader/features/shell/quick_access.dart';
 import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
     show PrepEditorScreen;
 
+import 'package:bible_reader/features/settings/application/ui_visibility.dart';
+
 import '../helpers/test_databases.dart';
 
 void main() {
@@ -157,6 +159,26 @@ void main() {
     expect(container.read(shellTabProvider), AppTab.search);
     await ctrl(LogicalKeyboardKey.keyJ);
     expect(find.text('Rychle zapsat'), findsWidgets);
+  });
+
+  appTest('co zobrazovat: skrytá sekce a karty', (tester) async {
+    await pumpApp(tester, openBible: false);
+    expect(find.text('Hledat'), findsWidgets);
+    final hidden = container.read(hiddenPartsProvider.notifier);
+    hidden.toggle('tab.search');
+    hidden.toggle('today.verse');
+    await settle(tester);
+    expect(find.text('Hledat'), findsNothing);
+    expect(find.text('VERŠ DNE'), findsNothing);
+    // Skrytá otevřená sekce → zpět do Bible.
+    await tester.tap(find.text('Deník'));
+    await settle(tester);
+    hidden.toggle('tab.journal');
+    await settle(tester);
+    expect(container.read(shellTabProvider), AppTab.bible);
+    hidden.setAll(simplerHidden);
+    await settle(tester);
+    expect(container.read(hiddenPartsProvider), simplerHidden);
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'ui_visibility_screen.dart';
+
 import '../../prep/application/prep_controller.dart';
 import '../../guide/presentation/guide_screen.dart';
 import '../../memory/application/memory_controller.dart';
@@ -169,6 +171,17 @@ class SettingsScreen extends ConsumerWidget {
                 child: TextButton(
                   onPressed: ctl.reset,
                   child: const Text(S.resetAppearance),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.dashboard_customize_outlined),
+              title: const Text(S.uiVisibility),
+              subtitle: const Text(S.uiVisibilityHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const UiVisibilityScreen(),
                 ),
               ),
             ),

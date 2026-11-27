@@ -96,6 +96,11 @@ class AppPreferences {
   bool get splitView => _prefs.getBool(_splitView) ?? false;
   Future<void> setSplitView(bool value) => _prefs.setBool(_splitView, value);
 
+  /// Co je v rozdělené obrazovce vedle (název `AppTab`, výchozí Bible).
+  String? get splitCompanion => _prefs.getString('shell.splitCompanion');
+  Future<void> setSplitCompanion(String value) =>
+      _prefs.setString('shell.splitCompanion', value);
+
   /// Podíl prostoru pro Bibli v rozdělené obrazovce (0,3–0,7).
   double get splitRatio => _prefs.getDouble(_splitRatio) ?? 0.5;
   Future<void> setSplitRatio(double value) =>

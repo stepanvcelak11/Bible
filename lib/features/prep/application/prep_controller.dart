@@ -701,8 +701,8 @@ class PrepController extends Notifier<List<Prep>> {
       if (p.id != id) p,
   ]);
 
-  /// Přidá blok na konec, za blok [after], nebo na konec bodu osnovy
-  /// [section] (před další bod).
+  /// Přidá blok na konec, za blok [after], před blok [before], nebo na
+  /// konec bodu osnovy [section] (před další bod).
   PrepBlock addBlock(
     int prepId,
     PrepBlockKind kind, {
@@ -710,6 +710,7 @@ class PrepController extends Notifier<List<Prep>> {
     String hint = '',
     Passage? passage,
     int? after,
+    int? before,
     int? section,
   }) {
     final prep = byId(prepId)!;
@@ -725,6 +726,9 @@ class PrepController extends Notifier<List<Prep>> {
     if (after != null) {
       final i = blocks.indexWhere((b) => b.id == after);
       if (i >= 0) at = i + 1;
+    } else if (before != null) {
+      final i = blocks.indexWhere((b) => b.id == before);
+      if (i >= 0) at = i;
     } else if (section != null) {
       final i = blocks.indexWhere((b) => b.id == section);
       if (i >= 0) {

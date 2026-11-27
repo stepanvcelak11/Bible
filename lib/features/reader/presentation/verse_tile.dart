@@ -12,6 +12,7 @@ import '../../../domain/entities/reader_settings.dart';
 import '../../settings/application/reader_settings_controller.dart';
 import '../application/read_aloud_controller.dart';
 import '../application/reader_state.dart';
+import '../../prep/presentation/prep_drag.dart';
 import 'note_editor_sheet.dart';
 import 'verse_action_panel.dart';
 
@@ -111,6 +112,7 @@ class VerseTile extends ConsumerWidget with _VerseState {
       ),
       onTap: () => onTap(ref),
       onHold: (p) => showQuickVerseMenu(context, ref, verseRef, p),
+      dragItem: () => readerDragItem(ref, verseRef),
       child: initial != null
           ? DropCapText(
               initial: initial.$1,
@@ -191,6 +193,7 @@ class ParallelVerseTile extends ConsumerWidget with _VerseState {
       ),
       onTap: () => onTap(ref),
       onHold: (p) => showQuickVerseMenu(context, ref, verseRef, p),
+      dragItem: () => readerDragItem(ref, verseRef),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -209,25 +212,40 @@ class ParallelVerseTile extends ConsumerWidget with _VerseState {
   }
 }
 
-class _VerseContainer extends StatelessWidget {
+class _VerseContainer extends ConsumerWidget {
   const _VerseContainer({
     required this.background,
     required this.onTap,
     required this.onHold,
+    required this.dragItem,
     required this.child,
   });
 
   final Color? background;
   final VoidCallback onTap;
   final ValueChanged<Offset> onHold;
+
+  /// Verš (nebo výběr) pro tažení do otevřené přípravy.
+  final PrepDragItem Function() dragItem;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // S otevřenou přípravou podržení zvedne verš k tažení; bez pohybu
+    // otevře rychlé akce (PrepDragSource).
+    final drag = PrepDragSource.enabled(ref);
+    return PrepDragSource(
+      item: dragItem,
+      onHold: onHold,
+      child: _container(drag),
+    );
+  }
+
+  Widget _container(bool drag) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      onLongPressStart: (d) => onHold(d.globalPosition),
+      onLongPressStart: drag ? null : (d) => onHold(d.globalPosition),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOut,
@@ -263,8 +281,8 @@ InlineSpan verseNumberSpan(
     TextSpan(
       text: '$number',
       style: TextStyle(
-        fontSize: settings.fontSize * 0.58,
-        fontWeight: FontWeight.w600,
+        fontSize: settings.fontSize * 0.72,
+        fontWeight: FontWeight.w700,
         color: ReaderColors.of(context).verseNumber,
         fontFeatures: const [FontFeature.liningFigures()],
       ),

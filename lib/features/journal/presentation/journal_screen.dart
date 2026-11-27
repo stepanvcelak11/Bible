@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../prep/presentation/prep_screen.dart';
+import '../../prep/presentation/prep_drag.dart';
 import '../../../core/l10n/strings_cs.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
@@ -757,59 +758,67 @@ class _NoteRow extends ConsumerWidget {
         ? parseReflection(note.body).map((qa) => qa.$2).join(' · ')
         : note.body;
     final d = note.updatedAt;
-    return ListTile(
-      contentPadding: const EdgeInsets.fromLTRB(12, 2, 14, 2),
-      leading: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: (reflection ? palette.gold : const Color(0xFF3F7CAC))
-              .withValues(alpha: 0.13),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          reflection ? Icons.self_improvement : Icons.sticky_note_2_outlined,
-          size: 20,
-          color: reflection ? palette.gold : const Color(0xFF3F7CAC),
-        ),
+    return PrepDragSource(
+      item: () => savedDragItem(
+        ref,
+        note.ref,
+        verseEnd: reflection ? note.ref.verse : note.verseEnd,
+        text: preview,
       ),
-      title: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      subtitle: Text(
-        preview.replaceAll('\n', ' '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Text(
-        '${d.day}. ${d.month}.',
-        style: theme.textTheme.labelSmall?.copyWith(color: palette.muted),
-      ),
-      onTap: () {
-        if (!reflection) {
-          showNoteEditor(context, existing: note);
-          return;
-        }
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (route) => ReflectionNoteScreen(
-              note: note,
-              title: title,
-              onEdit: () {
-                Navigator.of(route).pop();
-                showNoteEditor(context, existing: note);
-              },
-              onOpenChapter: () {
-                Navigator.of(route).pop();
-                _open(context, ref, note.ref);
-              },
-            ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(12, 2, 14, 2),
+        leading: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: (reflection ? palette.gold : const Color(0xFF3F7CAC))
+                .withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(12),
           ),
-        );
-      },
+          child: Icon(
+            reflection ? Icons.self_improvement : Icons.sticky_note_2_outlined,
+            size: 20,
+            color: reflection ? palette.gold : const Color(0xFF3F7CAC),
+          ),
+        ),
+        title: Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          preview.replaceAll('\n', ' '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Text(
+          '${d.day}. ${d.month}.',
+          style: theme.textTheme.labelSmall?.copyWith(color: palette.muted),
+        ),
+        onTap: () {
+          if (!reflection) {
+            showNoteEditor(context, existing: note);
+            return;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (route) => ReflectionNoteScreen(
+                note: note,
+                title: title,
+                onEdit: () {
+                  Navigator.of(route).pop();
+                  showNoteEditor(context, existing: note);
+                },
+                onOpenChapter: () {
+                  Navigator.of(route).pop();
+                  _open(context, ref, note.ref);
+                },
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -1099,48 +1108,51 @@ class _VerseItem extends ConsumerWidget {
     ]);
 
     final palette = AppPalette.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 16, 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IconTheme.merge(
-              data: IconThemeData(color: palette.gold, size: 20),
-              child: leading,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    citation,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: palette.gold,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (verse != null) ...[
-                    const SizedBox(height: 4),
+    return PrepDragSource(
+      item: () => savedDragItem(ref, verseRef),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 16, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconTheme.merge(
+                data: IconThemeData(color: palette.gold, size: 20),
+                child: leading,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      verse.text,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: appFontFamily,
-                        fontSize: 16,
-                        height: 1.45,
-                        color: theme.colorScheme.onSurface,
-                        backgroundColor: highlight,
+                      citation,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: palette.gold,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (verse != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        verse.text,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: appFontFamily,
+                          fontSize: 16,
+                          height: 1.45,
+                          color: theme.colorScheme.onSurface,
+                          backgroundColor: highlight,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

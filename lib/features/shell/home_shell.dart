@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
-import '../guide/presentation/whats_new_sheet.dart';
 
 import '../../core/l10n/strings_cs.dart';
 import '../../core/theme/app_theme.dart';
@@ -31,7 +30,11 @@ class ShellTabController extends Notifier<AppTab> {
   /// V rozdělené obrazovce je Bible vidět stále – vybírá se jen sekce
   /// ve druhém panelu.
   void select(AppTab tab) {
-    if (tab == AppTab.bible && ref.read(splitViewProvider)) return;
+    if (tab == AppTab.bible && ref.read(splitViewProvider)) {
+      // Bible patří do vedlejšího panelu.
+      ref.read(companionTabProvider.notifier).set(AppTab.bible);
+      return;
+    }
     state = tab;
   }
 }
@@ -60,6 +63,27 @@ final splitViewProvider = NotifierProvider<SplitViewController, bool>(
   SplitViewController.new,
 );
 
+/// Co je v rozdělené obrazovce vedle druhého panelu: Bible (výchozí),
+/// nebo jiná sekce – třeba deník s poznámkami vedle přípravy kázání.
+class CompanionTabController extends Notifier<AppTab> {
+  @override
+  AppTab build() {
+    final name = ref.read(appPreferencesProvider).splitCompanion;
+    return AppTab.values.where((t) => t.name == name).firstOrNull ??
+        AppTab.bible;
+  }
+
+  void set(AppTab tab) {
+    if (tab == state) return;
+    ref.read(appPreferencesProvider).setSplitCompanion(tab.name);
+    state = tab;
+  }
+}
+
+final companionTabProvider = NotifierProvider<CompanionTabController, AppTab>(
+  CompanionTabController.new,
+);
+
 final shellTabProvider = NotifierProvider<ShellTabController, AppTab>(
   ShellTabController.new,
 );
@@ -80,6 +104,7 @@ void openReaderAt(
   ref.read(readingPositionProvider.notifier).jumpTo(target);
   ref.read(controlsVisibleProvider.notifier).show();
   if (ref.read(splitViewProvider)) {
+    ref.read(companionTabProvider.notifier).set(AppTab.bible);
     // Bible je vidět vedle – stránka ve druhém panelu zůstane otevřená,
     // zavřou se jen vyskakovací okna a listy.
     Navigator.of(context).popUntil((route) => route is! PopupRoute);
@@ -106,19 +131,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   final _paneNavigator = GlobalKey<NavigatorState>();
   late double _ratio = ref.read(appPreferencesProvider).splitRatio;
 
-  @override
-  void initState() {
-    super.initState();
-    // Po velké aktualizaci jednou ukázat přehled novinek.
-    final prefs = ref.read(appPreferencesProvider);
-    if (prefs.whatsNewSeen < whatsNewVersion) {
-      prefs.setWhatsNewSeen(whatsNewVersion);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showWhatsNew(context);
-      });
-    }
-  }
-
   Widget _page(AppTab tab) => switch (tab) {
     AppTab.today => const ReadableWidth(maxWidth: 1240, child: TodayScreen()),
     AppTab.bible => const ReaderScreen(),
@@ -134,8 +146,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     HapticFeedback.selectionClick();
     if (ref.read(splitViewProvider)) {
       if (t == AppTab.bible) {
-        // „Bible“ v rozdělené obrazovce = Bible přes celou obrazovku.
-        ref.read(splitViewProvider.notifier).set(false);
+        // „Bible“ v rozdělené obrazovce: vedle je jiná sekce → ukázat
+        // vedle Bibli; jinak Bible přes celou obrazovku.
+        final companion = ref.read(companionTabProvider.notifier);
+        if (ref.read(companionTabProvider) != AppTab.bible) {
+          companion.set(AppTab.bible);
+        } else {
+          ref.read(splitViewProvider.notifier).set(false);
+        }
         return;
       }
       _paneNavigator.currentState?.popUntil((r) => r.isFirst);
@@ -194,7 +212,23 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
-  Widget _splitBody(BuildContext context, {required bool sideBySide}) {
+  Widget _splitBody(
+    BuildContext context, {
+    required bool sideBySide,
+    required AppTab companion,
+  }) {
+    // Vedlejší panel: Bible, nebo jiná sekce s vlastní navigací (stránky
+    // z ní se otevírají v něm).
+    final side = companion == AppTab.bible
+        ? const ReaderScreen()
+        : HeroControllerScope.none(
+            child: Navigator(
+              key: ValueKey('companion-${companion.name}'),
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) => _page(companion),
+              ),
+            ),
+          );
     return LayoutBuilder(
       builder: (context, c) {
         const handle = 20.0;
@@ -208,7 +242,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           sideBySide ? Size(first, c.maxHeight) : Size(c.maxWidth, first),
           removeLeft: sideBySide,
           removeBottom: !sideBySide,
-          child: const ReaderScreen(),
+          child: side,
         );
         final pane = _pane(
           context,
@@ -234,6 +268,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           onDragEnd: () =>
               ref.read(appPreferencesProvider).setSplitRatio(_ratio),
           onClose: () => ref.read(splitViewProvider.notifier).set(false),
+          companion: companion,
+          onChoose: ref.read(companionTabProvider.notifier).set,
         );
         return sideBySide
             ? Row(children: [pane, divider, reader])
@@ -246,6 +282,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final tab = ref.watch(shellTabProvider);
     final split = ref.watch(splitViewProvider);
+    final companion = ref.watch(companionTabProvider);
     _visited.add(tab);
     if (split) _visited.add(AppTab.bible);
     final controlsVisible = ref.watch(controlsVisibleProvider);
@@ -280,6 +317,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   : _SideRail(
                       current: tab,
                       split: split,
+                      companion: companion,
                       onSelect: _select,
                       onToggleSplit: ref
                           .read(splitViewProvider.notifier)
@@ -292,8 +330,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 removeLeft: !hideRail,
                 child: split
                     ? Builder(
-                        builder: (context) =>
-                            _splitBody(context, sideBySide: true),
+                        builder: (context) => _splitBody(
+                          context,
+                          sideBySide: true,
+                          companion: companion,
+                        ),
                       )
                     : pages,
               ),
@@ -317,8 +358,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       context: context,
                       removeBottom: true,
                       child: Builder(
-                        builder: (context) =>
-                            _splitBody(context, sideBySide: false),
+                        builder: (context) => _splitBody(
+                          context,
+                          sideBySide: false,
+                          companion: companion,
+                        ),
                       ),
                     ),
                   )
@@ -332,7 +376,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               offset: hideNav ? const Offset(0, 1.4) : Offset.zero,
               duration: const Duration(milliseconds: 280),
               curve: Curves.easeOutCubic,
-              child: _NavBar(current: tab, split: split, onSelect: _select),
+              child: _NavBar(
+                current: tab,
+                split: split,
+                companion: companion,
+                onSelect: _select,
+              ),
             ),
           ),
         ],
@@ -354,12 +403,14 @@ class _SideRail extends StatelessWidget {
   const _SideRail({
     required this.current,
     required this.split,
+    required this.companion,
     required this.onSelect,
     required this.onToggleSplit,
   });
 
   final AppTab current;
   final bool split;
+  final AppTab companion;
   final ValueChanged<AppTab> onSelect;
   final VoidCallback onToggleSplit;
 
@@ -403,7 +454,7 @@ class _SideRail extends StatelessWidget {
                 child: _NavItem(
                   icon: tab == current ? activeIcon : icon,
                   label: label,
-                  selected: tab == current || (split && tab == AppTab.bible),
+                  selected: tab == current || (split && tab == companion),
                   onTap: () => onSelect(tab),
                 ),
               ),
@@ -429,10 +480,12 @@ class _NavBar extends StatelessWidget {
     required this.current,
     required this.onSelect,
     this.split = false,
+    this.companion = AppTab.bible,
   });
 
   final AppTab current;
   final bool split;
+  final AppTab companion;
   final ValueChanged<AppTab> onSelect;
 
   static const _items = _navItems;
@@ -469,8 +522,7 @@ class _NavBar extends StatelessWidget {
                     child: _NavItem(
                       icon: tab == current ? activeIcon : icon,
                       label: label,
-                      selected:
-                          tab == current || (split && tab == AppTab.bible),
+                      selected: tab == current || (split && tab == companion),
                       onTap: () => onSelect(tab),
                     ),
                   ),
@@ -550,7 +602,13 @@ class _SplitHandle extends StatelessWidget {
     required this.onDrag,
     required this.onDragEnd,
     required this.onClose,
+    required this.companion,
+    required this.onChoose,
   });
+
+  /// Co je vedle (Bible nebo jiná sekce) a jeho změna.
+  final AppTab companion;
+  final ValueChanged<AppTab> onChoose;
 
   /// Svislý předěl (panely vedle sebe).
   final bool vertical;
@@ -597,6 +655,12 @@ class _SplitHandle extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               grip,
+              // Výběr, co je vedle: Bible, deník, hledání…
+              Positioned(
+                right: vertical ? null : 40,
+                top: vertical ? 40 : null,
+                child: _CompanionButton(current: companion, onChoose: onChoose),
+              ),
               // Křížek na konci předělu – mimo text obou panelů.
               Positioned(
                 right: vertical ? null : 12,
@@ -626,6 +690,54 @@ class _SplitHandle extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kulaté tlačítko na předělu: co ukázat ve vedlejším panelu.
+class _CompanionButton extends StatelessWidget {
+  const _CompanionButton({required this.current, required this.onChoose});
+
+  final AppTab current;
+  final ValueChanged<AppTab> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final item = _navItems.firstWhere((i) => i.$1 == current);
+    return PopupMenuButton<AppTab>(
+      tooltip: S.splitCompanion,
+      padding: EdgeInsets.zero,
+      onSelected: onChoose,
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          enabled: false,
+          height: 32,
+          child: Text(S.splitCompanion, style: theme.textTheme.labelMedium),
+        ),
+        for (final (tab, icon, _, label) in _navItems)
+          CheckedPopupMenuItem(
+            value: tab,
+            checked: tab == current,
+            child: Row(
+              children: [
+                Icon(icon, size: 20),
+                const SizedBox(width: 12),
+                Text(label),
+              ],
+            ),
+          ),
+      ],
+      child: Material(
+        color: palette.gold.withValues(alpha: 0.18),
+        shape: CircleBorder(side: BorderSide(color: palette.gold)),
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: Icon(item.$2, size: 12, color: palette.gold),
         ),
       ),
     );

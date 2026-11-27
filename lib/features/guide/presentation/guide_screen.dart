@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'whats_new_sheet.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/l10n/strings_cs.dart';
@@ -140,7 +143,17 @@ class GuideScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text(S.guide)),
+      appBar: AppBar(
+        title: const Text(S.guide),
+        actions: [
+          // Přehled novinek se už sám neukazuje – je k otevření tady.
+          TextButton.icon(
+            onPressed: () => showWhatsNew(context),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+            label: const Text(S.whatsNew),
+          ),
+        ],
+      ),
       body: ReadableWidth(
         child: ListView(
           padding: EdgeInsets.fromLTRB(

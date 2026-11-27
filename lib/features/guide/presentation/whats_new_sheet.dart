@@ -7,9 +7,26 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 31;
+const whatsNewVersion = 32;
 
 const _items = [
+  (
+    Icons.drag_indicator,
+    'Přetahování do přípravy kázání',
+    'V rozdělené obrazovce přetáhnete verš z Bible prstem (podržet '
+        'a táhnout) nebo myší přímo na místo v přípravě – zlatá čára ukáže, '
+        'kam se vloží. Stejně jdou přetáhnout poznámky, záložky '
+        'a zvýraznění z Deníku a výsledky hledání. Vybrané verše se '
+        'přetáhnou všechny najednou.',
+  ),
+  (
+    Icons.vertical_split_outlined,
+    'Vedle přípravy cokoli',
+    'Kulaté tlačítko na předělu rozdělené obrazovky určí, co je vedle: '
+        'Bible, Deník, Hledání, Studium nebo Dnes. Čísla veršů v Bibli '
+        'jsou větší a přehled novinek už se sám neotevírá – najdete ho '
+        'v Průvodci aplikací.',
+  ),
   (
     Icons.people_alt_outlined,
     '25 nových biblických postav',

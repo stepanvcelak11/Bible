@@ -32,6 +32,7 @@ import '../../search/presentation/thought_results.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/pill_switch.dart';
 import 'passage_picker.dart';
+import 'prep_drag.dart';
 
 part 'prep_export.dart';
 part 'prep_present.dart';
@@ -537,10 +538,36 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
 
   int get prepId => widget.prepId;
 
+  /// Kvůli odhlášení v dispose (ref tam už číst nejde).
+  late final _dropTargets = ref.read(prepDropTargetsProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    // Z Bible, deníku a hledání vedle jde teď táhnout sem.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _dropTargets.open());
+  }
+
   @override
   void dispose() {
     _active.dispose();
+    Future.microtask(_dropTargets.close);
     super.dispose();
+  }
+
+  /// Puštěné z jiné části aplikace: verš (s poznámkou jako komentářem)
+  /// nebo text jako poznámka.
+  void _drop(PrepDragItem item, {int? after, int? before}) {
+    ref
+        .read(prepProvider.notifier)
+        .addBlock(
+          prepId,
+          item.passage == null ? PrepBlockKind.note : PrepBlockKind.verse,
+          passage: item.passage,
+          text: item.text,
+          after: after,
+          before: before,
+        );
   }
 
   void _add(PrepBlockKind k, {int? section}) {
@@ -685,23 +712,28 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
           buildDefaultDragHandles: false,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
           header: _PrepHeader(prep: prep),
+          footer: PrepDropEnd(onDrop: _drop),
           itemCount: prep.blocks.length,
           onReorderItem: (a, b) => controller.moveBlock(prepId, a, b),
           itemBuilder: (context, i) {
             final b = prep.blocks[i];
-            return _BlockCard(
+            return PrepDropSlot(
               key: ValueKey(b.id),
-              prepId: prepId,
-              block: b,
-              index: i,
-              inSection:
-                  b.kind != PrepBlockKind.heading &&
-                  prep.blocks
-                      .take(i)
-                      .any((x) => x.kind == PrepBlockKind.heading),
-              autofocus: b.id == focusNew,
-              active: _active,
-              onAdd: (k) => _add(k, section: b.id),
+              onDrop: (item, {required after}) =>
+                  after ? _drop(item, after: b.id) : _drop(item, before: b.id),
+              child: _BlockCard(
+                prepId: prepId,
+                block: b,
+                index: i,
+                inSection:
+                    b.kind != PrepBlockKind.heading &&
+                    prep.blocks
+                        .take(i)
+                        .any((x) => x.kind == PrepBlockKind.heading),
+                autofocus: b.id == focusNew,
+                active: _active,
+                onAdd: (k) => _add(k, section: b.id),
+              ),
             );
           },
         ),
@@ -1088,7 +1120,6 @@ class _AddBar extends StatelessWidget {
 
 class _BlockCard extends ConsumerStatefulWidget {
   const _BlockCard({
-    super.key,
     required this.prepId,
     required this.block,
     required this.index,

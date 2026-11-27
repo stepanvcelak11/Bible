@@ -19,6 +19,7 @@ import '../application/reader_state.dart';
 import 'note_editor_sheet.dart';
 import '../../../domain/entities/bible_entities.dart';
 import 'verse_action_panel.dart';
+import '../../prep/presentation/prep_drag.dart';
 import 'verse_tile.dart' show verseTextStyle;
 
 /// Nadpis oddílu v textu (z překladů jako B21).
@@ -177,10 +178,11 @@ class _ParagraphViewState extends ConsumerState<ParagraphView> {
             recognizer: rec,
             style: TextStyle(
               fontFamily: uiFontFamily,
-              fontSize: settings.fontSize * 0.55,
-              fontWeight: FontWeight.w600,
+              // Dobře čitelná čísla (horní index byl příliš drobný).
+              fontSize: settings.fontSize * 0.72,
+              fontWeight: FontWeight.w700,
               color: colors.verseNumber,
-              fontFeatures: const [FontFeature.superscripts()],
+              fontFeatures: const [FontFeature.liningFigures()],
             ),
           ),
         );
@@ -247,23 +249,36 @@ class _ParagraphViewState extends ConsumerState<ParagraphView> {
     }
 
     // Klepnutí mimo text (konec řádku, okraj) vybere poslední verš bloku.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _toggle(widget.block.verses.last.number),
-      onLongPressStart: (d) => _hold(d.globalPosition),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(poetry ? 22 : 6, 4, 6, poetry ? 6 : 10),
-        child: initial != null
-            ? DropCapText(
-                initial: initial.$1,
-                spans: spans,
-                style: base,
-                color: palette.gold,
-                ornament: bookCategories.indexOf(categoryOf(widget.bookId)),
-                accent: Color(categoryOf(widget.bookId).color),
-                onInitialTap: () => _toggle(1),
-              )
-            : Text.rich(TextSpan(children: spans), style: base),
+    // S otevřenou přípravou se verš pod prstem dá přetáhnout do ní.
+    final drag = PrepDragSource.enabled(ref);
+    return PrepDragSource(
+      item: () => readerDragItem(
+        ref,
+        VerseRef(
+          widget.bookId,
+          widget.chapter,
+          _pressed ?? widget.block.verses.last.number,
+        ),
+      ),
+      onHold: _hold,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _toggle(widget.block.verses.last.number),
+        onLongPressStart: drag ? null : (d) => _hold(d.globalPosition),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(poetry ? 22 : 6, 4, 6, poetry ? 6 : 10),
+          child: initial != null
+              ? DropCapText(
+                  initial: initial.$1,
+                  spans: spans,
+                  style: base,
+                  color: palette.gold,
+                  ornament: bookCategories.indexOf(categoryOf(widget.bookId)),
+                  accent: Color(categoryOf(widget.bookId).color),
+                  onInitialTap: () => _toggle(1),
+                )
+              : Text.rich(TextSpan(children: spans), style: base),
+        ),
       ),
     );
   }

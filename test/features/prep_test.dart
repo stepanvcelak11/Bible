@@ -104,6 +104,17 @@ void main() {
     // Za konkrétní blok.
     final q = ctrl.addBlock(prep.id, PrepBlockKind.question, after: note.id);
     expect(ctrl.byId(prep.id)!.blocks[3].id, q.id);
+    // Puštěné tažením před blok (verš s poznámkou z deníku jako komentářem).
+    final dropped = ctrl.addBlock(
+      prep.id,
+      PrepBlockKind.verse,
+      passage: const Passage(19, 23, 1, 2),
+      text: 'Moje poznámka',
+      before: note.id,
+    );
+    final order = ctrl.byId(prep.id)!.blocks.map((b) => b.id).toList();
+    expect(order.indexOf(dropped.id), order.indexOf(note.id) - 1);
+    expect(dropped.text, 'Moje poznámka');
     // Text pod bodem se uloží.
     ctrl.updateBlock(prep.id, first.copyWith(body: 'Ježíš zná své ovce'));
     final json = jsonEncode(ctrl.byId(prep.id)!.toJson());

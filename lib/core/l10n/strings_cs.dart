@@ -677,6 +677,9 @@ abstract final class S {
   static const prepAddTo = 'Přidat do přípravy';
   static const prepAddToPrep = 'Přidat do přípravy';
   static const prepAdded = 'Přidáno do přípravy';
+  static const prepDragHint = 'Pusťte na místo v přípravě';
+  static const prepDropEnd = 'Pusťte sem – přidá se na konec';
+  static const splitCompanion = 'Co je vedle';
   static const prepTabSearch = 'Hledat';
   static const prepTabContext = 'K textu';
   static const prepTabOutline = 'Osnovy';

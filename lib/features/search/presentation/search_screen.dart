@@ -12,6 +12,7 @@ import '../../../domain/services/versification.dart';
 import '../../../domain/entities/bible_entities.dart';
 import '../../../domain/services/bible_content.dart';
 import '../../../domain/services/citation.dart';
+import '../../prep/presentation/prep_drag.dart';
 import '../../shell/home_shell.dart';
 import '../../translations/application/translation_controller.dart';
 import '../application/reference_parser.dart';
@@ -613,52 +614,60 @@ class _ResultTile extends ConsumerWidget {
         .where((t) => t.id == hit.verse.translationId)
         .firstOrNull
         ?.abbreviation;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      child: Material(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
+    return PrepDragSource(
+      item: () => savedDragItem(
+        ref,
+        Versification.toCanonical(hit.verse.ref, hit.verse.translationId),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: Material(
+          color: palette.card,
           borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            onOpen();
-            final controller = ref.read(translationControllerProvider.notifier);
-            controller.selectPrimary(hit.verse.translationId);
-            openReaderAt(
-              context,
-              ref,
-              hit.verse.ref,
-              from: schemeOf(hit.verse.translationId),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.cardBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  Citation.single(book.name, hit.verse.ref) +
-                      (showTranslation && abbr != null ? '  ·  $abbr' : ''),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: palette.gold,
-                    fontWeight: FontWeight.w700,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              onOpen();
+              final controller = ref.read(
+                translationControllerProvider.notifier,
+              );
+              controller.selectPrimary(hit.verse.translationId);
+              openReaderAt(
+                context,
+                ref,
+                hit.verse.ref,
+                from: schemeOf(hit.verse.translationId),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: palette.cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    Citation.single(book.name, hit.verse.ref) +
+                        (showTranslation && abbr != null ? '  ·  $abbr' : ''),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: palette.gold,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text.rich(
-                  _snippet(context, hit.snippet.replaceAll('\n', ' ')),
-                  style: TextStyle(
-                    fontFamily: appFontFamily,
-                    fontSize: 16,
-                    height: 1.45,
-                    color: theme.colorScheme.onSurface,
+                  const SizedBox(height: 4),
+                  Text.rich(
+                    _snippet(context, hit.snippet.replaceAll('\n', ' ')),
+                    style: TextStyle(
+                      fontFamily: appFontFamily,
+                      fontSize: 16,
+                      height: 1.45,
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

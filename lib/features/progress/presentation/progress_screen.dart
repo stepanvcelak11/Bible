@@ -7,6 +7,7 @@ import '../../../core/widgets/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../today/presentation/recent_list.dart';
+import 'bible_map_screen.dart';
 import 'mosaic.dart';
 
 import '../../../core/l10n/strings_cs.dart';
@@ -82,6 +83,11 @@ class ProgressScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(S.progress),
         actions: [
+          IconButton(
+            tooltip: S.bibleMap,
+            icon: const Icon(Icons.grid_view_rounded),
+            onPressed: () => openBibleMap(context),
+          ),
           IconButton(
             tooltip: S.markReadEarlier,
             icon: const Icon(Icons.playlist_add_check),

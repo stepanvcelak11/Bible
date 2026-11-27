@@ -31,6 +31,7 @@ import '../../content/presentation/family_tree_screen.dart';
 import '../../prayer/presentation/lectio_screen.dart';
 import '../../translations/presentation/library_screen.dart';
 import '../../settings/application/ui_visibility.dart';
+import '../../progress/presentation/bible_map_screen.dart';
 import 'book_intros_screen.dart';
 import 'courses_screen.dart';
 import 'study_pack_screen.dart';
@@ -340,13 +341,29 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen> {
         '',
         () => _push(const LibraryScreen()),
       ),
+      _Entry(
+        Icons.grid_view_rounded,
+        const Color(0xFFB0813B),
+        S.bibleMap,
+        '',
+        () => openBibleMap(context),
+      ),
     ];
     // Rozdělení do skupin podle toho, k čemu nástroj slouží.
     final groups = [
       for (final (title, entries) in [
         (
           S.toolsContext,
-          [more[0], more[1], more[2], more[3], more[4], more[5], more[13]],
+          [
+            more[15],
+            more[0],
+            more[1],
+            more[2],
+            more[3],
+            more[4],
+            more[5],
+            more[13],
+          ],
         ),
         (S.toolsPrayer, [more[9], more[10], more[11], more[8]]),
         (S.toolsPlanning, [more[6], more[12], more[7], more[14]]),

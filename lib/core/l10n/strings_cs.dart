@@ -716,6 +716,18 @@ abstract final class S {
   static const splitCompanion = 'Co je vedle';
   static const workspace = 'Rozložení';
   static const quickAdd = 'Rychle zapsat';
+  static const bibleMap = 'Mapa Bible';
+  static const bibleMapReading = 'Čtení';
+  static const bibleMapMarks = 'Poznámky';
+  static const bibleMapPreaching = 'Kázání';
+  static String bibleMapReadingHint(int n) =>
+      'Přečtené kapitoly: $n z 1 189. Čím plnější dlaždice, tím víc je kniha přečtená.';
+  static String bibleMapMarksHint(int n) =>
+      'Kapitoly s poznámkami, zvýrazněním nebo záložkou: $n. Sytější = víc označené.';
+  static String bibleMapPreachingHint(int n) =>
+      'Kapitoly v přípravách: $n. Klepněte na knihu – plné = kázáno, světlé = připraveno.';
+  static const bibleMapTapChapter =
+      'Klepnutím na kapitolu ji otevřete v Bibli.';
   static const uiVisibility = 'Co zobrazovat';
   static const uiVisibilityHint =
       'Skrýt sekce, karty a nástroje, které nepoužíváte';

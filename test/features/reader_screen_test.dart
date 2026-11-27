@@ -35,6 +35,10 @@ import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
+import 'package:bible_reader/features/progress/presentation/bible_map_screen.dart';
+
+import 'package:bible_reader/domain/entities/content_entities.dart';
+
 import '../helpers/test_databases.dart';
 
 void main() {
@@ -179,6 +183,26 @@ void main() {
     hidden.setAll(simplerHidden);
     await settle(tester);
     expect(container.read(hiddenPartsProvider), simplerHidden);
+  });
+
+  appTest('mapa Bible: vrstvy a kapitoly knihy', (tester) async {
+    await pumpApp(tester, openBible: false);
+    container
+        .read(prepProvider.notifier)
+        .create(title: 'Gn', passages: const [Passage(1, 2, 0, 0)]);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const BibleMapScreen()));
+    await settle(tester);
+    expect(find.text('Mapa Bible'), findsOneWidget);
+    await tester.tap(find.text('Kázání'));
+    await settle(tester);
+    expect(find.textContaining('Kapitoly v přípravách: 1'), findsOneWidget);
+    await tester.tap(find.byTooltip(container.read(booksProvider).first.name));
+    await settle(tester);
+    expect(
+      find.text('Klepnutím na kapitolu ji otevřete v Bibli.'),
+      findsOneWidget,
+    );
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

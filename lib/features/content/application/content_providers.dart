@@ -56,6 +56,53 @@ final passageTextProvider = FutureProvider.autoDispose
       return verses;
     });
 
+/// Kde začínají odstavce: kniha → kapitola → verše (kanonické číslování,
+/// bez veršů 1). Pro zdroje bez vlastního členění (BKR) – viz
+/// tool/build_paragraphs.py.
+typedef ParagraphStarts = Map<int, Map<int, Set<int>>>;
+
+final paragraphStartsProvider = FutureProvider<ParagraphStarts>((ref) async {
+  final j = await _loadJson('paragraphs.json');
+  return {
+    for (final MapEntry(:key, :value) in j.entries)
+      int.parse(key): {
+        for (final part in (value! as String).split(';'))
+          if (part.isNotEmpty)
+            int.parse(part.split(':').first): {
+              for (final v in part.split(':').last.split(',')) int.parse(v),
+            },
+      },
+  };
+});
+
+/// Rozdělí verše na odstavce: podle vlastního členění zdroje, jinak
+/// podle [starts]. Nová kapitola vždy začíná nový odstavec.
+List<List<Verse>> splitParagraphs(List<Verse> verses, ParagraphStarts? starts) {
+  // Zdroj s vlastním členěním má u některých veršů paragraph = false.
+  final own = verses.any((v) => !v.paragraph);
+  final out = <List<Verse>>[];
+  for (final (i, v) in verses.indexed) {
+    final bool start;
+    if (i == 0 || v.ref.chapter != verses[i - 1].ref.chapter) {
+      start = true;
+    } else if (own) {
+      start = v.paragraph;
+    } else {
+      final c = Versification.toCanonical(v.ref, v.translationId);
+      start = starts?[c.bookId]?[c.chapter]?.contains(c.verse) ?? false;
+    }
+    if (start) out.add([]);
+    out.last.add(v);
+  }
+  return out;
+}
+
+/// Text veršů po odstavcích (oddělené prázdným řádkem).
+String paragraphText(List<Verse> verses, ParagraphStarts? starts) =>
+    splitParagraphs(verses, starts)
+        .map((p) => p.map((v) => v.text.replaceAll('\n', ' ')).join(' '))
+        .join('\n\n');
+
 /// Medailony biblických postav.
 final peopleProvider = FutureProvider<List<BiblePerson>>((ref) async {
   final j = await _loadJson('people.json');

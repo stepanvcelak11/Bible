@@ -55,9 +55,10 @@ Future<List<(String, String)>> _verseTexts(WidgetRef ref, PrepBlock b) async {
         in picked.isEmpty ? [ref.read(primaryTranslationProvider)] : picked)
       (
         t.abbreviation,
-        (await ref.read(passageTextProvider((t.id, b.passage!)).future))
-            .map((v) => v.text.replaceAll('\n', ' '))
-            .join(' '),
+        paragraphText(
+          await ref.read(passageTextProvider((t.id, b.passage!)).future),
+          await ref.read(paragraphStartsProvider.future),
+        ),
       ),
   ];
 }
@@ -195,9 +196,10 @@ Future<String?> exportQuestionsHtml(WidgetRef ref, Prep prep) async {
   final texts = StringBuffer();
   for (final p in prep.passages) {
     final vs = await ref.read(passageTextProvider((tr.id, p)).future);
+    final starts = await ref.read(paragraphStartsProvider.future);
     texts.writeln(
       '<div class="ref">${_esc(passageLabel(ref, p))}</div>'
-      '<blockquote>${_esc(vs.map((v) => v.text.replaceAll('\n', ' ')).join(' '))}'
+      '<blockquote>${_esc(paragraphText(vs, starts))}'
       ' <span class="tr">${tr.abbreviation}</span></blockquote>',
     );
   }

@@ -1572,15 +1572,32 @@ class _TranslationPicker extends ConsumerWidget {
 
 /// Text verše v editoru – v každém vybraném překladu – a tlačítko výběru
 /// překladů.
-class _VerseText extends ConsumerWidget {
+class _VerseText extends ConsumerStatefulWidget {
   const _VerseText({required this.prepId, required this.block});
 
   final int prepId;
   final PrepBlock block;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_VerseText> createState() => _VerseTextState();
+}
+
+class _VerseTextState extends ConsumerState<_VerseText> {
+  /// Delší text (celá kapitola) je sbalený na začátek; dá se rozbalit.
+  var _expanded = false;
+
+  int get prepId => widget.prepId;
+  PrepBlock get block => widget.block;
+
+  @override
+  Widget build(BuildContext context) {
     final passage = block.passage!;
+    final starts = ref.watch(paragraphStartsProvider).value;
+    // Dlouhé místo: celá kapitola nebo víc než pár veršů.
+    final long =
+        passage.wholeChapter ||
+        passage.endChapter != passage.chapter ||
+        passage.end - passage.verse >= 5;
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final translations = prepTranslations(ref, block);
@@ -1608,8 +1625,8 @@ class _VerseText extends ConsumerWidget {
                   switch (ref
                       .watch(passageTextProvider((t.id, passage)))
                       .value) {
-                    final vs? =>
-                      vs.map((v) => v.text.replaceAll('\n', ' ')).join(' '),
+                    // Po odstavcích – celá kapitola se tak dobře čte.
+                    final vs? => paragraphText(vs, starts),
                     null => '…',
                   },
                   block.marks,
@@ -1619,8 +1636,8 @@ class _VerseText extends ConsumerWidget {
                   ),
                 ),
               ),
-              maxLines: passage.wholeChapter ? 4 : (many ? 6 : 12),
-              overflow: TextOverflow.ellipsis,
+              maxLines: _expanded ? null : (long ? 8 : (many ? 6 : 12)),
+              overflow: _expanded ? null : TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: appFontFamily,
                 fontSize: 16,
@@ -1629,6 +1646,19 @@ class _VerseText extends ConsumerWidget {
               ),
             ),
           ],
+          if (long)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              onPressed: () => setState(() => _expanded = !_expanded),
+              icon: Icon(
+                _expanded ? Icons.unfold_less : Icons.unfold_more,
+                size: 18,
+              ),
+              label: Text(_expanded ? S.prepTextLess : S.prepTextAll),
+            ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,

@@ -1228,7 +1228,9 @@ class _BlockSlide extends ConsumerWidget {
         final verses = ref.watch(passageTextProvider((t.id, p))).value;
         return _Slide(
           title: '${passageLabel(ref, p)} · ${t.abbreviation}',
-          body: verses?.map((v) => v.text.replaceAll('\n', ' ')).join(' '),
+          body: verses == null
+              ? null
+              : paragraphText(verses, ref.watch(paragraphStartsProvider).value),
           scale: scale,
           color: color,
           marks: b.marks,

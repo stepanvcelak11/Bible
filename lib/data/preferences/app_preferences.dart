@@ -96,6 +96,17 @@ class AppPreferences {
   bool get splitView => _prefs.getBool(_splitView) ?? false;
   Future<void> setSplitView(bool value) => _prefs.setBool(_splitView, value);
 
+  /// Uložená rozložení obrazovky (JSON, viz `Workspace`).
+  List<String> get workspaces =>
+      _prefs.getStringList('shell.workspaces') ?? const [];
+  Future<void> setWorkspaces(List<String> value) =>
+      _prefs.setStringList('shell.workspaces', value);
+
+  /// Připnuté položky na obrazovce Dnes („prep:123“, „series:Název“).
+  List<String> get pins => _prefs.getStringList('home.pins') ?? const [];
+  Future<void> setPins(List<String> value) =>
+      _prefs.setStringList('home.pins', value);
+
   /// Panely rozdělené obrazovky prohozené (dvojklik na předěl).
   bool get splitSwapped => _prefs.getBool('shell.splitSwapped') ?? false;
   Future<void> setSplitSwapped(bool value) =>

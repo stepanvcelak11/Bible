@@ -17,6 +17,9 @@ import '../reader/presentation/reader_screen.dart';
 import '../search/presentation/search_screen.dart';
 import '../today/presentation/today_screen.dart';
 import '../translations/application/translation_controller.dart';
+import '../prep/presentation/prep_screen.dart' show PrepEditorScreen;
+import '../prep/application/prep_controller.dart' show prepProvider;
+import 'quick_access.dart';
 
 enum AppTab { today, bible, study, search, journal }
 
@@ -131,6 +134,42 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Panely rozdělené obrazovky prohozené (dvojklikem na předěl).
   late bool _swapped = ref.read(appPreferencesProvider).splitSwapped;
+
+  /// Obnoví uložené rozložení (z obrazovky Dnes).
+  void _applyWorkspace(Workspace w) {
+    final prefs = ref.read(appPreferencesProvider);
+    _paneNavigator.currentState?.popUntil((r) => r.isFirst);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    ref.read(splitViewProvider.notifier).set(w.split);
+    setState(() {
+      _ratio = w.ratio;
+      _swapped = w.swapped;
+    });
+    prefs
+      ..setSplitRatio(w.ratio)
+      ..setSplitSwapped(w.swapped);
+    ref.read(companionTabProvider.notifier).set(w.companion);
+    if (!(w.split && w.tab == AppTab.bible)) {
+      ref.read(shellTabProvider.notifier).select(w.tab);
+    }
+    final prepId = w.prepId;
+    if (prepId == null ||
+        ref.read(prepProvider.notifier).byId(prepId) == null) {
+      return;
+    }
+    // Až bude panel (po zapnutí rozdělení) sestavený.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final navigator = w.split
+          ? _paneNavigator.currentState
+          : Navigator.of(context);
+      navigator?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => PrepEditorScreen(prepId: prepId),
+        ),
+      );
+    });
+  }
 
   Widget _page(AppTab tab) => switch (tab) {
     AppTab.today => const ReadableWidth(maxWidth: 1240, child: TodayScreen()),
@@ -284,6 +323,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           },
           companion: companion,
           onChoose: ref.read(companionTabProvider.notifier).set,
+          onSaveLayout: () => saveCurrentWorkspace(context, ref),
         );
         final ends = sideEnd ? [pane, reader] : [reader, pane];
         final children = [ends[0], divider, ends[1]];
@@ -299,6 +339,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final tab = ref.watch(shellTabProvider);
     final split = ref.watch(splitViewProvider);
     final companion = ref.watch(companionTabProvider);
+    ref.listen(workspaceRequestProvider, (_, w) {
+      if (w == null) return;
+      ref.read(workspaceRequestProvider.notifier).done();
+      _applyWorkspace(w);
+    });
     _visited.add(tab);
     if (split) _visited.add(AppTab.bible);
     final controlsVisible = ref.watch(controlsVisibleProvider);
@@ -341,6 +386,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       onChooseCompanion: ref
                           .read(companionTabProvider.notifier)
                           .set,
+                      onSaveLayout: () => saveCurrentWorkspace(context, ref),
                     ),
             ),
             Expanded(
@@ -426,12 +472,14 @@ class _SideRail extends StatelessWidget {
     required this.onSelect,
     required this.onToggleSplit,
     required this.onChooseCompanion,
+    required this.onSaveLayout,
   });
 
   final AppTab current;
   final bool split;
   final AppTab companion;
   final ValueChanged<AppTab> onChooseCompanion;
+  final VoidCallback onSaveLayout;
   final ValueChanged<AppTab> onSelect;
   final VoidCallback onToggleSplit;
 
@@ -485,10 +533,11 @@ class _SideRail extends StatelessWidget {
           if (split)
             SizedBox(
               height: 62,
-              child: PopupMenuButton<AppTab>(
+              child: PopupMenuButton<Object>(
                 tooltip: S.splitCompanion,
                 padding: EdgeInsets.zero,
-                onSelected: onChooseCompanion,
+                onSelected: (v) =>
+                    v is AppTab ? onChooseCompanion(v) : onSaveLayout(),
                 itemBuilder: (context) => _companionMenu(context, companion),
                 child: IgnorePointer(
                   child: _NavItem(
@@ -655,7 +704,10 @@ class _SplitHandle extends StatelessWidget {
     required this.onSwap,
     required this.companion,
     required this.onChoose,
+    required this.onSaveLayout,
   });
+
+  final VoidCallback onSaveLayout;
 
   /// Dvojklik na předěl: prohodit panely.
   final VoidCallback onSwap;
@@ -718,6 +770,7 @@ class _SplitHandle extends StatelessWidget {
                 child: _CompanionButton(
                   current: companion,
                   onChoose: onChoose,
+                  onSaveLayout: onSaveLayout,
                   vertical: vertical,
                 ),
               ),
@@ -756,8 +809,11 @@ class _SplitHandle extends StatelessWidget {
   }
 }
 
-/// Nabídka „Co je vedle“.
-List<PopupMenuEntry<AppTab>> _companionMenu(
+/// Položka nabídky „Uložit rozložení“.
+const _saveLayout = 'save-layout';
+
+/// Nabídka „Co je vedle“ (+ uložení rozložení).
+List<PopupMenuEntry<Object>> _companionMenu(
   BuildContext context,
   AppTab current,
 ) => [
@@ -781,6 +837,17 @@ List<PopupMenuEntry<AppTab>> _companionMenu(
         ],
       ),
     ),
+  const PopupMenuDivider(),
+  const PopupMenuItem(
+    value: _saveLayout,
+    child: Row(
+      children: [
+        Icon(Icons.bookmark_add_outlined, size: 20),
+        SizedBox(width: 12),
+        Text(S.workspaceSave),
+      ],
+    ),
+  ),
 ];
 
 /// Tlačítko na předělu: co ukázat ve vedlejším panelu (ikona sekce
@@ -789,11 +856,13 @@ class _CompanionButton extends StatelessWidget {
   const _CompanionButton({
     required this.current,
     required this.onChoose,
+    required this.onSaveLayout,
     required this.vertical,
   });
 
   final AppTab current;
   final ValueChanged<AppTab> onChoose;
+  final VoidCallback onSaveLayout;
 
   /// Svislý předěl – ikony pod sebou.
   final bool vertical;
@@ -810,10 +879,10 @@ class _CompanionButton extends StatelessWidget {
         color: palette.gold,
       ),
     ];
-    return PopupMenuButton<AppTab>(
+    return PopupMenuButton<Object>(
       tooltip: S.splitCompanion,
       padding: EdgeInsets.zero,
-      onSelected: onChoose,
+      onSelected: (v) => v is AppTab ? onChoose(v) : onSaveLayout(),
       itemBuilder: (context) => _companionMenu(context, current),
       child: Container(
         width: vertical ? 26 : 56,

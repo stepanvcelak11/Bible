@@ -199,6 +199,7 @@ class PrepSeriesScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text(name),
           actions: [
+            PinButton(pinKey: seriesPinKey(name)),
             IconButton(
               tooltip: S.prepSeriesRename,
               icon: const Icon(Icons.drive_file_rename_outline),

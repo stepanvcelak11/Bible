@@ -714,6 +714,21 @@ abstract final class S {
   static const prepTextLess = 'Sbalit text';
   static const prepDropEnd = 'Pusťte sem – přidá se na konec';
   static const splitCompanion = 'Co je vedle';
+  static const workspace = 'Rozložení';
+  static const workspaceSave = 'Uložit rozložení';
+  static const workspaceSaveIntro =
+      'Uloží, co máte otevřené a kde (např. příprava vlevo, Bible vpravo). '
+      'Na obrazovce Dnes se pak jedním klepnutím vrátíte přesně sem.';
+  static const workspaceName = 'Název';
+  static const workspaceSaved =
+      'Rozložení uloženo – najdete ho na obrazovce Dnes';
+  static const quickAccess = 'Rychlý přístup';
+  static const quickAccessRemove =
+      'Odebrat z rychlého přístupu na obrazovce Dnes?';
+  static const pinToToday = 'Připnout na Dnes';
+  static const unpinFromToday = 'Odepnout z Dnes';
+  static const pinned = 'Připnuto na obrazovku Dnes';
+  static const unpinned = 'Odepnuto';
   static const splitCompanionShort = 'Vedle';
   static const prepTabSearch = 'Hledat';
   static const prepTabContext = 'K textu';

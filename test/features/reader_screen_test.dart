@@ -28,6 +28,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bible_reader/features/translations/application/translation_controller.dart';
 
+import 'package:bible_reader/features/shell/quick_access.dart';
+import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
+    show PrepEditorScreen;
+
 import '../helpers/test_databases.dart';
 
 void main() {
@@ -82,6 +86,33 @@ void main() {
     await settle(tester);
     expect(container.read(splitViewProvider), isFalse);
     expect(container.read(shellTabProvider), AppTab.bible);
+  });
+
+  appTest('uložené rozložení a připnutá příprava na Dnes', (tester) async {
+    await pumpApp(tester, openBible: false);
+    final prep = container
+        .read(prepProvider.notifier)
+        .create(title: 'Dobrý pastýř');
+    container
+        .read(workspacesProvider.notifier)
+        .save(
+          Workspace(
+            name: 'Kázání + Bible',
+            split: true,
+            tab: AppTab.study,
+            companion: AppTab.bible,
+            prepId: prep.id,
+          ),
+        );
+    container.read(pinsProvider.notifier).toggle(prepPinKey(prep.id));
+    await settle(tester);
+    expect(find.text('RYCHLÝ PŘÍSTUP'), findsOneWidget);
+    expect(find.text('Dobrý pastýř'), findsOneWidget);
+    await tester.tap(find.text('Kázání + Bible'));
+    await settle(tester);
+    expect(container.read(splitViewProvider), isTrue);
+    expect(find.byType(PrepEditorScreen), findsOneWidget);
+    expect(find.byType(ReaderScreen), findsOneWidget);
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

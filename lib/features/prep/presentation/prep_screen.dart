@@ -23,6 +23,7 @@ import '../../reader/application/reader_state.dart';
 import '../../search/application/reference_parser.dart';
 import '../../search/presentation/search_screen.dart';
 import '../../shell/home_shell.dart';
+import '../../shell/quick_access.dart';
 import '../../study/application/study_providers.dart';
 import '../../study/presentation/study_pack_screen.dart';
 import '../../translations/application/translation_controller.dart';
@@ -566,18 +567,25 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
 
   /// Kvůli odhlášení v dispose (ref tam už číst nejde).
   late final _dropTargets = ref.read(prepDropTargetsProvider.notifier);
+  late final _activePrep = ref.read(activePrepProvider.notifier);
 
   @override
   void initState() {
     super.initState();
     // Z Bible, deníku a hledání vedle jde teď táhnout sem.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _dropTargets.open());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dropTargets.open();
+      _activePrep.set(prepId);
+    });
   }
 
   @override
   void dispose() {
     _active.dispose();
-    Future.microtask(_dropTargets.close);
+    Future.microtask(() {
+      _dropTargets.close();
+      _activePrep.clear(prepId);
+    });
     super.dispose();
   }
 
@@ -636,6 +644,7 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
         appBar: AppBar(
           title: Text(prep.kind.label),
           actions: [
+            PinButton(pinKey: prepPinKey(prepId)),
             IconButton(
               tooltip: S.prepBoard,
               icon: const Icon(Icons.view_week_outlined),
@@ -674,6 +683,8 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
                             PrepPresentScreen(prepId: prepId, rehearsal: true),
                       ),
                     );
+                  case 'layout':
+                    await saveCurrentWorkspace(context, ref);
                   case 'export':
                     await showPrepExport(context, ref, prep);
                   case 'device':
@@ -707,6 +718,14 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
                   child: ListTile(
                     leading: Icon(Icons.design_services_outlined),
                     title: Text(S.prepRehearsalMenu),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'layout',
+                  child: ListTile(
+                    leading: Icon(Icons.bookmark_add_outlined),
+                    title: Text(S.workspaceSave),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../shell/quick_access.dart';
+
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/install/install_banner.dart';
@@ -69,6 +72,7 @@ class TodayScreen extends ConsumerWidget {
     // zhruba stejně vysoké sloupce.
     const reading = [
       InstallBanner(padding: EdgeInsets.only(top: 16)),
+      QuickAccessSection(),
       SectionLabel(S.myReading),
       MyReadingCard(),
       _SituationsStrip(),

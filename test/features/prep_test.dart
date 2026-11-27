@@ -147,6 +147,71 @@ void main() {
     expect(c.read(prepProvider).single.title, 'Nový');
   });
 
+  test('mapa osnovy: přesun bloků a celých bodů', () async {
+    final c = await container();
+    final ctrl = c.read(prepProvider.notifier);
+    final prep = ctrl.create(
+      kind: PrepKind.sermon,
+      passages: const [Passage(43, 10, 1, 18)],
+    );
+    final heads = prep.blocks
+        .where((b) => b.kind == PrepBlockKind.heading)
+        .toList();
+    final verse = prep.blocks.first;
+    final note = ctrl.addBlock(
+      prep.id,
+      PrepBlockKind.note,
+      section: heads[0].id,
+    );
+    List<int> ids() => [for (final b in ctrl.byId(prep.id)!.blocks) b.id];
+    // Verš z úvodu na konec 2. bodu.
+    ctrl.moveBlockTo(prep.id, verse.id, section: heads[1].id);
+    expect(ids().indexOf(verse.id), ids().indexOf(heads[2].id) - 1);
+    // Poznámka před verš.
+    ctrl.moveBlockTo(prep.id, note.id, before: verse.id);
+    expect(ids().indexOf(note.id), ids().indexOf(verse.id) - 1);
+    // 2. bod i s obsahem na začátek, pak na konec.
+    ctrl.moveSection(prep.id, heads[1].id, before: heads[0].id);
+    expect(ids().take(3), [heads[1].id, note.id, verse.id]);
+    ctrl.moveSection(prep.id, heads[1].id);
+    expect(ids().sublist(ids().length - 3), [heads[1].id, note.id, verse.id]);
+    // Zpět do úvodu (před první bod).
+    ctrl.moveBlockTo(prep.id, verse.id, section: null);
+    expect(ids().first, verse.id);
+  });
+
+  test('dřívější přípravy se stejným textem a série', () async {
+    final c = await container();
+    final ctrl = c.read(prepProvider.notifier);
+    final a = ctrl.create(title: 'A', passages: const [Passage(48, 1, 0, 0)]);
+    final b = ctrl.create(title: 'B', template: false);
+    ctrl.addBlock(
+      b.id,
+      PrepBlockKind.verse,
+      passage: const Passage(48, 1, 6, 9),
+      text: 'Jiné evangelium',
+    );
+    final now = ctrl.create(title: 'Nová');
+    final uses = passageUses(
+      c.read(prepProvider),
+      now.id,
+      const Passage(48, 1, 8, 8),
+    );
+    expect(uses.map((u) => (u.$1.title, u.$2)), {
+      ('A', ''),
+      ('B', 'Jiné evangelium'),
+    });
+    ctrl.setSeries(a.id, 'Galatským');
+    ctrl.setSeries(now.id, 'Galatským ');
+    final all = c.read(prepProvider);
+    expect(prepSeriesNames(all), ['Galatským']);
+    final series = seriesPreps(all, 'Galatským');
+    expect(series.map((p) => p.title), ['A', 'Nová']);
+    expect(nextSeriesPassage(series, (_) => 6), const Passage(48, 2, 0, 0));
+    final json = jsonEncode(ctrl.byId(a.id)!.toJson());
+    expect(Prep.fromJson(jsonDecode(json))!.series, 'Galatským');
+  });
+
   test('starší záloha s jedním hlavním textem', () {
     final p = Prep.fromJson({
       'id': 1,

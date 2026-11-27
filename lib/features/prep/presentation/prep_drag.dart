@@ -148,7 +148,7 @@ class _PrepDragSourceState extends ConsumerState<PrepDragSource> {
     final dimmed = Opacity(opacity: 0.45, child: widget.child);
     return Listener(
       onPointerDown: (e) => _down = e.position,
-      child: _TouchDraggable(
+      child: _TouchDraggable<PrepDragData>(
         data: data,
         rootOverlay: true,
         dragAnchorStrategy: pointerDragAnchorStrategy,
@@ -164,7 +164,7 @@ class _PrepDragSourceState extends ConsumerState<PrepDragSource> {
           // Podržení bez tažení = rychlé akce jako dřív.
           if (_moved < 14) widget.onHold?.call(_down);
         },
-        child: _MouseDraggable(
+        child: _MouseDraggable<PrepDragData>(
           data: data,
           rootOverlay: true,
           dragAnchorStrategy: pointerDragAnchorStrategy,
@@ -183,7 +183,7 @@ class _PrepDragSourceState extends ConsumerState<PrepDragSource> {
 }
 
 /// Prstem: podržet a táhnout (posouvání seznamu zůstává).
-class _TouchDraggable extends LongPressDraggable<PrepDragData> {
+class _TouchDraggable<T extends Object> extends LongPressDraggable<T> {
   const _TouchDraggable({
     required super.child,
     required super.feedback,
@@ -211,7 +211,7 @@ class _TouchDraggable extends LongPressDraggable<PrepDragData> {
 }
 
 /// Myší: táhnout rovnou (kolečko posouvá, tažení myší seznam neposouvá).
-class _MouseDraggable extends Draggable<PrepDragData> {
+class _MouseDraggable<T extends Object> extends Draggable<T> {
   const _MouseDraggable({
     required super.child,
     required super.feedback,
@@ -229,6 +229,49 @@ class _MouseDraggable extends Draggable<PrepDragData> {
   ) => ImmediateMultiDragGestureRecognizer(
     supportedDevices: const {PointerDeviceKind.mouse},
   )..onStart = onStart;
+}
+
+/// Přesouvatelná položka: prstem podržet a táhnout, myší rovnou táhnout.
+class DualDraggable<T extends Object> extends StatelessWidget {
+  const DualDraggable({
+    super.key,
+    required this.data,
+    required this.feedback,
+    required this.child,
+    this.onDragStarted,
+    this.onDragEnd,
+  });
+
+  final T data;
+  final Widget feedback;
+  final Widget child;
+  final VoidCallback? onDragStarted;
+  final VoidCallback? onDragEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final dimmed = Opacity(opacity: 0.35, child: child);
+    return _TouchDraggable<T>(
+      data: data,
+      rootOverlay: true,
+      feedback: feedback,
+      childWhenDragging: dimmed,
+      onDragStarted: () {
+        HapticFeedback.mediumImpact();
+        onDragStarted?.call();
+      },
+      onDragEnd: (_) => onDragEnd?.call(),
+      child: _MouseDraggable<T>(
+        data: data,
+        rootOverlay: true,
+        feedback: feedback,
+        childWhenDragging: dimmed,
+        onDragStarted: onDragStarted,
+        onDragEnd: (_) => onDragEnd?.call(),
+        child: MouseRegion(cursor: SystemMouseCursors.grab, child: child),
+      ),
+    );
+  }
 }
 
 /// Náhled pod prstem: kartička s odkazem a začátkem textu.

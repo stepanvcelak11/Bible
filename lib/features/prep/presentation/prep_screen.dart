@@ -34,8 +34,10 @@ import '../../../core/widgets/pill_switch.dart';
 import 'passage_picker.dart';
 import 'prep_drag.dart';
 
+part 'prep_board.dart';
 part 'prep_export.dart';
 part 'prep_present.dart';
+part 'prep_series.dart';
 
 void openPreps(BuildContext context) =>
     Navigator.of(context)
@@ -111,6 +113,7 @@ bool prepMatches(Prep p, String query, String Function(Passage) label) {
     [
       p.title,
       p.kind.label,
+      p.series,
       for (final ps in p.passages) label(ps),
       for (final b in p.blocks) ...[
         b.text,
@@ -197,6 +200,28 @@ class _PrepListScreenState extends ConsumerState<PrepListScreen> {
               ),
             ),
             const SizedBox(height: 6),
+            if (prepSeriesNames(all) case final series when series.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('${S.prepSeries}:', style: theme.textTheme.labelLarge),
+                    for (final n in series)
+                      ActionChip(
+                        avatar: Icon(
+                          Icons.collections_bookmark_outlined,
+                          size: 18,
+                          color: palette.gold,
+                        ),
+                        label: Text(n),
+                        onPressed: () => openSeries(context, n),
+                      ),
+                  ],
+                ),
+              ),
             if (showTools) ...[
               TextField(
                 onChanged: (v) => setState(() => _query = v),
@@ -299,6 +324,7 @@ class _PrepListScreenState extends ConsumerState<PrepListScreen> {
                   subtitle: Text(
                     [
                       p.kind.label,
+                      if (p.series.isNotEmpty) p.series,
                       for (final ps in p.passages) label(ps),
                       if (p.date case final d?) _date(d),
                       S.prepBlocks(p.blocks.length),
@@ -611,6 +637,11 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
           title: Text(prep.kind.label),
           actions: [
             IconButton(
+              tooltip: S.prepBoard,
+              icon: const Icon(Icons.view_week_outlined),
+              onPressed: () => openPrepBoard(context, prepId),
+            ),
+            IconButton(
               tooltip: S.prepHelper,
               icon: const Icon(Icons.tips_and_updates_outlined),
               onPressed: () => showPrepHelper(context, prepId),
@@ -844,6 +875,29 @@ class _PrepHeaderState extends ConsumerState<_PrepHeader> {
                   label: Text(prep.kind.label),
                 ),
               ),
+              ActionChip(
+                avatar: Icon(
+                  Icons.collections_bookmark_outlined,
+                  size: 18,
+                  color: palette.gold,
+                ),
+                label: Text(
+                  prep.series.isEmpty
+                      ? S.prepSeries
+                      : '${S.prepSeries}: ${prep.series}',
+                ),
+                onPressed: () => _pickSeries(context, ref, prep),
+              ),
+              if (prep.series.isNotEmpty)
+                ActionChip(
+                  avatar: Icon(
+                    Icons.view_list_outlined,
+                    size: 18,
+                    color: palette.gold,
+                  ),
+                  label: const Text(S.prepSeriesOpen),
+                  onPressed: () => openSeries(context, prep.series),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1681,6 +1735,15 @@ class _VerseTextState extends ConsumerState<_VerseText> {
                 onPressed: () =>
                     showPrepTranslations(context, ref, prepId, block),
               ),
+              if (passageUses(ref.watch(prepProvider), prepId, passage)
+                  case final uses when uses.isNotEmpty)
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(Icons.history, size: 16, color: palette.gold),
+                  label: Text(S.prepUsesChip(uses.length)),
+                  onPressed: () =>
+                      _showPassageUses(context, ref, passage, uses),
+                ),
               ActionChip(
                 visualDensity: VisualDensity.compact,
                 avatar: Icon(

@@ -215,6 +215,7 @@ class Prep {
     this.passages = const [],
     this.blocks = const [],
     this.preached = const [],
+    this.series = '',
   });
 
   /// Čas vytvoření v ms – zároveň jedinečný identifikátor.
@@ -233,6 +234,9 @@ class Prep {
   /// Kdy a kde se podle přípravy už kázalo (od nejstaršího).
   final List<PrepPreached> preached;
 
+  /// Série kázání, do které příprava patří (prázdné = žádná).
+  final String series;
+
   /// První hlavní text.
   Passage? get passage => passages.firstOrNull;
 
@@ -243,6 +247,7 @@ class Prep {
     List<Passage>? passages,
     List<PrepBlock>? blocks,
     List<PrepPreached>? preached,
+    String? series,
   }) => Prep(
     id: id,
     title: title ?? this.title,
@@ -252,6 +257,7 @@ class Prep {
     passages: passages ?? this.passages,
     blocks: blocks ?? this.blocks,
     preached: preached ?? this.preached,
+    series: series ?? this.series,
   );
 
   /// Počet slov (poznámky, body, otázky…) – pro odhad délky.
@@ -278,6 +284,7 @@ class Prep {
       ],
     'blocks': [for (final b in blocks) b.toJson()],
     if (preached.isNotEmpty) 'done': [for (final d in preached) d.toJson()],
+    if (series.isNotEmpty) 'series': series,
   };
 
   static Prep? fromJson(Object? json) {
@@ -312,6 +319,10 @@ class Prep {
         if (json['done'] case final List<Object?> l)
           for (final d in l) ?PrepPreached.fromJson(d),
       ]..sort((a, b) => a.date.compareTo(b.date)),
+      series: switch (json['series']) {
+        final String s => s.trim(),
+        _ => '',
+      },
     );
   }
 }
@@ -364,6 +375,62 @@ List<Prep> preachedOnSameText(List<Prep> all, Prep prep) => [
         ))
       other,
 ];
+
+/// Jiné přípravy, ve kterých se místo [p] objevuje (hlavní text nebo
+/// blok verše), s tím, co jste k němu tehdy napsali (komentář bloku).
+/// Nejdřív odkázané, pak nejnovější.
+List<(Prep, String)> passageUses(List<Prep> all, int selfId, Passage p) {
+  final out = <(Prep, String)>[];
+  for (final other in all) {
+    if (other.id == selfId) continue;
+    final block = other.blocks
+        .where((b) => b.passage != null && passagesOverlap(b.passage!, p))
+        .firstOrNull;
+    if (block == null && !other.passages.any((x) => passagesOverlap(x, p))) {
+      continue;
+    }
+    out.add((other, block?.text.trim() ?? ''));
+  }
+  DateTime when(Prep x) => x.preached.lastOrNull?.date ?? x.date ?? x.updated;
+  return out..sort((a, b) {
+    final done = (b.$1.preached.isNotEmpty ? 1 : 0).compareTo(
+      a.$1.preached.isNotEmpty ? 1 : 0,
+    );
+    return done != 0 ? done : when(b.$1).compareTo(when(a.$1));
+  });
+}
+
+/// Názvy sérií (od naposledy upravené).
+List<String> prepSeriesNames(List<Prep> all) => [
+  ...{
+    for (final p in [...all]..sort((a, b) => b.updated.compareTo(a.updated)))
+      if (p.series.isNotEmpty) p.series,
+  },
+];
+
+/// Přípravy série v pořadí kázání: podle data, bez data na konci
+/// (v pořadí založení).
+List<Prep> seriesPreps(List<Prep> all, String series) =>
+    [
+      for (final p in all)
+        if (p.series == series) p,
+    ]..sort((a, b) {
+      if (a.date != null && b.date != null) return a.date!.compareTo(b.date!);
+      if (a.date != null) return -1;
+      if (b.date != null) return 1;
+      return a.id.compareTo(b.id);
+    });
+
+/// Navržený text pro další kázání série: kapitola po té, kde série
+/// zatím skončila (v knize posledního textu). [chapters] = počet kapitol
+/// knihy; null, když kniha skončila.
+Passage? nextSeriesPassage(List<Prep> preps, int Function(int book) chapters) {
+  final last = preps.reversed.expand((p) => p.passages.reversed).firstOrNull;
+  if (last == null) return null;
+  final next = last.endChapter + 1;
+  if (next > chapters(last.bookId)) return null;
+  return Passage(last.bookId, next, 0, 0);
+}
 
 /// Ručně nastavený obdélník bloku na obrazovce kázání (zlomky šířky
 /// a výšky plochy, 0–1).
@@ -767,6 +834,12 @@ class PrepController extends Notifier<List<Prep>> {
     );
   }
 
+  /// Zařadí přípravu do série (prázdné = vyřadit).
+  void setSeries(int prepId, String series) {
+    final prep = byId(prepId);
+    if (prep != null) update(prep.copyWith(series: series.trim()));
+  }
+
   /// Název přípravy při psaní.
   void setTitle(int prepId, String title) {
     final prep = byId(prepId);
@@ -869,6 +942,57 @@ class PrepController extends Notifier<List<Prep>> {
     update(prep.copyWith(blocks: blocks));
   }
 
+  /// Mapa osnovy: přesune blok (ne bod) před blok [before], nebo na konec
+  /// bodu [section] (id bodu; null = úvod před prvním bodem).
+  void moveBlockTo(int prepId, int blockId, {int? before, int? section}) {
+    final prep = byId(prepId);
+    if (prep == null || blockId == before) return;
+    final blocks = [...prep.blocks];
+    final i = blocks.indexWhere((b) => b.id == blockId);
+    if (i < 0) return;
+    final block = blocks.removeAt(i);
+    var at = blocks.length;
+    if (before != null) {
+      final j = blocks.indexWhere((b) => b.id == before);
+      if (j >= 0) at = j;
+    } else {
+      // Konec bodu = před dalším bodem (u úvodu před prvním bodem).
+      var j = section == null
+          ? 0
+          : blocks.indexWhere((b) => b.id == section) + 1;
+      if (section != null && j == 0) j = blocks.length;
+      while (j < blocks.length && blocks[j].kind != PrepBlockKind.heading) {
+        j++;
+      }
+      at = j;
+    }
+    blocks.insert(at, block);
+    update(prep.copyWith(blocks: blocks));
+  }
+
+  /// Mapa osnovy: přesune celý bod i s jeho bloky před bod [before]
+  /// (null = na konec).
+  void moveSection(int prepId, int headingId, {int? before}) {
+    final prep = byId(prepId);
+    if (prep == null || headingId == before) return;
+    final blocks = [...prep.blocks];
+    final start = blocks.indexWhere((b) => b.id == headingId);
+    if (start < 0 || blocks[start].kind != PrepBlockKind.heading) return;
+    var end = start + 1;
+    while (end < blocks.length && blocks[end].kind != PrepBlockKind.heading) {
+      end++;
+    }
+    final section = blocks.sublist(start, end);
+    blocks.removeRange(start, end);
+    var at = blocks.length;
+    if (before != null) {
+      final j = blocks.indexWhere((b) => b.id == before);
+      if (j >= 0) at = j;
+    }
+    blocks.insertAll(at, section);
+    update(prep.copyWith(blocks: blocks));
+  }
+
   /// Načte přípravu z jiného zařízení. [replace] = nahradí stejnou
   /// přípravu v tomto zařízení (stejné id); jinak se uloží jako nová kopie.
   Prep importPrep(Prep prep, {required bool replace}) {
@@ -887,6 +1011,7 @@ class PrepController extends Notifier<List<Prep>> {
         date: prep.date,
         passages: prep.passages,
         blocks: prep.blocks,
+        series: prep.series,
       );
     }
     _set([

@@ -7,9 +7,18 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 32;
+const whatsNewVersion = 33;
 
 const _items = [
+  (
+    Icons.view_week_outlined,
+    'Mapa osnovy, série a „už jste o tom kázal“',
+    'Ikona sloupců v přípravě otevře mapu osnovy: body jako sloupce, '
+        'bloky jako kartičky – tažením je přeskládáte, i celé body. '
+        'Přípravy jde řadit do sérií (např. výklad Galatským) s přehledem '
+        'pokrytých kapitol a návrhem dalšího textu. U verše v přípravě se '
+        'ukáže, ve kterých dalších přípravách už je a co jste k němu psal.',
+  ),
   (
     Icons.speed,
     'Rychlejší příprava a odstavce',

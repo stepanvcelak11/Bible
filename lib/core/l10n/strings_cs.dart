@@ -679,6 +679,38 @@ abstract final class S {
   static const prepAdded = 'Přidáno do přípravy';
   static const prepDragHint = 'Pusťte na místo v přípravě';
   static const prepTextAll = 'Celý text';
+  static String prepUsesChip(int n) => n == 1
+      ? 'Už v 1 přípravě'
+      : (n < 5 ? 'Už ve $n přípravách' : 'Už v $n přípravách');
+  static const prepUsesTitle = 'kde už jste o tom psal';
+  static const prepUsesIntro =
+      'Další přípravy, ve kterých tento text je – s tím, co jste k němu '
+      'tehdy napsal. Kázané jsou nahoře.';
+  static const prepPreachedShort = 'kázáno';
+  static const prepSeries = 'Série';
+  static const prepSeriesIntro =
+      'Kázání na pokračování (např. výklad celé knihy). Přehled série '
+      'ukáže pořadí, pokryté kapitoly a navrhne další text.';
+  static const prepSeriesHint = 'Název série, např. Galatským';
+  static const prepSeriesRemove = 'Vyřadit ze série';
+  static const prepSeriesRename = 'Přejmenovat sérii';
+  static const prepSeriesNext = 'Další kázání';
+  static const prepSeriesOpen = 'Přehled série';
+  static String prepSeriesStats(int n, int done) =>
+      'Kázání v sérii: $n · odkázáno: $done';
+  static const prepSeriesLegend =
+      'Plné = odkázáno · světlé = připraveno · prázdné = zbývá';
+  static const prepBoard = 'Mapa osnovy';
+  static const prepBoardIntro =
+      'Body jako sloupce, bloky jako kartičky. Přetáhněte kartičku do '
+      'jiného bodu nebo na jiné místo; za záhlaví přetáhnete celý bod. '
+      'Klepnutím text upravíte.';
+  static const prepBoardIntroColumn = 'Úvod (před prvním bodem)';
+  static const prepBoardNewHeading = 'Nový bod';
+  static const prepBoardAddHeading = 'Přidat bod';
+  static const prepBoardEmpty = 'Zatím prázdné – přetáhněte sem kartičku';
+  static const prepBoardDropHere = 'Pustit na konec bodu';
+  static const prepBoardEnd = 'Pustit bod sem = na konec';
   static const prepTextLess = 'Sbalit text';
   static const prepDropEnd = 'Pusťte sem – přidá se na konec';
   static const splitCompanion = 'Co je vedle';

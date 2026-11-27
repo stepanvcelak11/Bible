@@ -63,6 +63,7 @@ const uiPartGroups = <(String, List<UiPart>)>[
       UiPart('study:${S.lectio}', S.lectio),
       UiPart('study:${S.churchYear}', S.churchYear),
       UiPart('study:${S.memory}', S.memory),
+      UiPart('study:${S.calendar}', S.calendar),
       UiPart('study:${S.readingPlans}', S.readingPlans),
       UiPart('study:${S.prepsShort}', S.prepsShort),
       UiPart('study:${S.quiz}', S.quiz),

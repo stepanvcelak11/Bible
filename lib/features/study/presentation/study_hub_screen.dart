@@ -27,6 +27,7 @@ import '../../today/presentation/plans_sheet.dart';
 import '../../today/application/today_providers.dart';
 import '../application/course_progress.dart';
 import '../../today/presentation/timeline_screen.dart';
+import '../../today/presentation/calendar_screen.dart';
 import '../../content/presentation/family_tree_screen.dart';
 import '../../prayer/presentation/lectio_screen.dart';
 import '../../translations/presentation/library_screen.dart';
@@ -348,6 +349,13 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen> {
         '',
         () => openBibleMap(context),
       ),
+      _Entry(
+        Icons.calendar_month_outlined,
+        const Color(0xFF3F7CAC),
+        S.calendar,
+        '',
+        () => openCalendar(context),
+      ),
     ];
     // Rozdělení do skupin podle toho, k čemu nástroj slouží.
     final groups = [
@@ -366,7 +374,7 @@ class _StudyHubScreenState extends ConsumerState<StudyHubScreen> {
           ],
         ),
         (S.toolsPrayer, [more[9], more[10], more[11], more[8]]),
-        (S.toolsPlanning, [more[6], more[12], more[7], more[14]]),
+        (S.toolsPlanning, [more[16], more[6], more[12], more[7], more[14]]),
       ])
         if (visible(entries) case final v when v.isNotEmpty) (title, v),
     ];

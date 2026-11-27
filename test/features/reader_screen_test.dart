@@ -205,6 +205,26 @@ void main() {
     );
   });
 
+  appTest('kalendář: kázání, svátky a plánování', (tester) async {
+    await pumpApp(tester, openBible: false);
+    final ctrl = container.read(prepProvider.notifier);
+    final now = DateTime.now();
+    final p = ctrl.create(title: 'Nedělní kázání');
+    ctrl.update(p.copyWith(date: () => DateTime(now.year, now.month, now.day)));
+    await tester.tap(find.byTooltip('Kalendář'));
+    await settle(tester);
+    expect(find.text('Nedělní kázání'), findsOneWidget);
+    await tester.tap(find.byTooltip('Další měsíc'));
+    await settle(tester);
+    await tester.tap(find.text('15'));
+    await settle(tester);
+    await tester.tap(find.textContaining('Naplánovat kázání'));
+    await settle(tester);
+    final planned = container.read(prepProvider).first;
+    expect(planned.date!.day, 15);
+    expect(find.byType(PrepEditorScreen), findsOneWidget);
+  });
+
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {
     await pumpApp(tester, at: const VerseRef(1, 1, 1));
     expect(find.byType(IllustrationView), findsOneWidget);

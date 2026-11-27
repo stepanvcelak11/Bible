@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../settings/application/ui_visibility.dart';
 import '../../shell/quick_access.dart';
+import 'calendar_screen.dart';
 
 import 'package:share_plus/share_plus.dart';
 
@@ -115,6 +116,11 @@ class TodayScreen extends ConsumerWidget {
                 Expanded(
                   child: Text(greeting, style: theme.textTheme.titleLarge),
                 ),
+                IconButton(
+                  tooltip: S.calendar,
+                  onPressed: () => openCalendar(context),
+                  icon: const Icon(Icons.calendar_month_outlined),
+                ),
                 settingsButton,
               ],
             ),
@@ -173,6 +179,12 @@ class TodayScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: S.calendar,
+                      color: onScene,
+                      onPressed: () => openCalendar(context),
+                      icon: const Icon(Icons.calendar_month_outlined),
                     ),
                     IconButton(
                       tooltip: S.guide,

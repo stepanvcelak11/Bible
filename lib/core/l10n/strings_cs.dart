@@ -2,6 +2,10 @@
 ///
 /// Řetězce jsou na jednom místě, aby bylo snadné je sjednotit (a případně
 /// později převést na ARB/gen-l10n). V kódu UI se nepoužívají literály.
+library;
+
+import '../../domain/services/church_year.dart';
+
 abstract final class S {
   static const appName = 'Bible';
 
@@ -716,6 +720,29 @@ abstract final class S {
   static const splitCompanion = 'Co je vedle';
   static const workspace = 'Rozložení';
   static const quickAdd = 'Rychle zapsat';
+  static const calendar = 'Kalendář';
+  static const calendarToday = 'Dnes';
+  static const calendarPrev = 'Předchozí měsíc';
+  static const calendarNext = 'Další měsíc';
+  static const calendarPlanDone = 'splněno';
+  static String calendarRead(int n) =>
+      'Přečteno: $n ${n == 1 ? 'kapitola' : (n < 5 ? 'kapitoly' : 'kapitol')}';
+  static const calendarLegendPrep = 'kázání (plán)';
+  static const calendarLegendPreached = 'odkázáno';
+  static const calendarLegendFeast = 'svátek';
+  static const calendarLegendPlan = 'plán čtení';
+  static const calendarLegendRead = 'četl jsem';
+  static const calendarEmptyDay = 'Na tento den nic není.';
+  static String calendarPlanPrep(int d, int m) =>
+      'Naplánovat kázání na $d. $m.';
+  static String calendarSeason(ChurchSeason s) => switch (s) {
+    ChurchSeason.advent => 'advent',
+    ChurchSeason.christmas => 'doba vánoční',
+    ChurchSeason.ordinary => 'liturgické mezidobí',
+    ChurchSeason.lent => 'doba postní',
+    ChurchSeason.holyweek => 'Svatý týden',
+    ChurchSeason.easter => 'doba velikonoční',
+  };
   static const bibleMap = 'Mapa Bible';
   static const bibleMapReading = 'Čtení';
   static const bibleMapMarks = 'Poznámky';

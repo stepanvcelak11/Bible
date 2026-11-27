@@ -7,9 +7,20 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 33;
+const whatsNewVersion = 34;
 
 const _items = [
+  (
+    Icons.dashboard_customize_outlined,
+    'Rychlejší ovládání a přehled',
+    'Uložená rozložení (např. příprava vlevo, Bible vpravo) a připnuté '
+        'přípravy či série jsou na obrazovce Dnes v Rychlém přístupu. '
+        'Tlačítko + na konci lišty rychle zapíše poznámku, modlitbu, nápad '
+        'do přípravy nebo záložku. Nový Kalendář (ikona na Dnes) ukáže '
+        'kázání, svátky, plán čtení i dny čtení; Mapa Bible zbarví 66 knih '
+        'podle čtení, poznámek nebo kázání. V Nastavení → Co zobrazovat si '
+        'skryjete, co nepoužíváte. Na počítači klávesové zkratky (Ctrl+/).',
+  ),
   (
     Icons.view_week_outlined,
     'Mapa osnovy, série a „už jste o tom kázal“',

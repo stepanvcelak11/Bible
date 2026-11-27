@@ -20,6 +20,7 @@ import '../translations/application/translation_controller.dart';
 import '../prep/presentation/prep_screen.dart' show PrepEditorScreen;
 import '../prep/application/prep_controller.dart' show prepProvider;
 import 'quick_access.dart';
+import 'quick_add.dart';
 
 enum AppTab { today, bible, study, search, journal }
 
@@ -515,6 +516,19 @@ class _SideRail extends StatelessWidget {
             ),
             child: Icon(Icons.auto_stories, color: palette.onHero, size: 22),
           ),
+          // Rychle zapsat (poznámka, modlitba, nápad, záložka).
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: SizedBox(
+              height: 62,
+              child: _NavItem(
+                icon: Icons.add_circle_outline,
+                label: S.quickAddShort,
+                selected: false,
+                onTap: () => showQuickAdd(context),
+              ),
+            ),
+          ),
           for (final (tab, icon, activeIcon, label) in _navItems)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -625,6 +639,15 @@ class _NavBar extends StatelessWidget {
                       onTap: () => onSelect(tab),
                     ),
                   ),
+                // Rychle zapsat – užší tlačítko na konci lišty.
+                SizedBox(
+                  width: 52,
+                  child: IconButton(
+                    tooltip: S.quickAdd,
+                    onPressed: () => showQuickAdd(context),
+                    icon: Icon(Icons.add_circle, size: 30, color: palette.gold),
+                  ),
+                ),
               ],
             ),
           ),

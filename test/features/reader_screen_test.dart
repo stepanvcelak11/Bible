@@ -115,6 +115,32 @@ void main() {
     expect(find.byType(ReaderScreen), findsOneWidget);
   });
 
+  appTest('rychle zapsat: modlitba a poznámka odkudkoli', (tester) async {
+    await pumpApp(tester, at: const VerseRef(43, 3, 16), openBible: false);
+    await tester.tap(find.byTooltip('Rychle zapsat'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Modlitba'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'Za nemocnou sestru');
+    await tester.tap(find.text('Uložit'));
+    await settle(tester);
+    expect(container.read(prayerProvider).first.text, 'Za nemocnou sestru');
+    // Poznámka k místu, kde se čte (až zmizí oznámení nad lištou).
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Rychle zapsat'));
+    await settle(tester);
+    expect(find.text('K místu, kde čtete: Jan 3,16'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Bůh miluje svět');
+    await tester.tap(find.text('Uložit'));
+    await settle(tester);
+    final notes = (await tester.runAsync(
+      () => container.read(userDataRepositoryProvider).watchAllNotes().first,
+    ))!;
+    expect(notes.single.body, 'Bůh miluje svět');
+    expect(notes.single.ref, const VerseRef(43, 3, 16));
+  });
+
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {
     await pumpApp(tester, at: const VerseRef(1, 1, 1));
     expect(find.byType(IllustrationView), findsOneWidget);

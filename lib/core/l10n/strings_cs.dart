@@ -715,6 +715,20 @@ abstract final class S {
   static const prepDropEnd = 'Pusťte sem – přidá se na konec';
   static const splitCompanion = 'Co je vedle';
   static const workspace = 'Rozložení';
+  static const quickAdd = 'Rychle zapsat';
+  static const quickAddShort = 'Zapsat';
+  static const quickNote = 'Poznámka';
+  static const quickPrayer = 'Modlitba';
+  static const quickIdea = 'Nápad do přípravy';
+  static const quickBookmark = 'Záložka';
+  static const quickWhere = 'K místu, kde čtete:';
+  static const quickNoteHint = 'Co vás napadlo…';
+  static const quickPrayerHint = 'Za co se chcete modlit…';
+  static const quickIdeaHint = 'Myšlenka, příklad, otázka…';
+  static const quickBookmarkAction = 'Přidat záložku';
+  static const quickAddedNote = 'Poznámka uložena do Deníku';
+  static const quickAddedPrayer = 'Modlitba uložena';
+  static const quickAddedBookmark = 'Záložka uložena';
   static const workspaceSave = 'Uložit rozložení';
   static const workspaceSaveIntro =
       'Uloží, co máte otevřené a kde (např. příprava vlevo, Bible vpravo). '

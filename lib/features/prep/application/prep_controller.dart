@@ -621,9 +621,16 @@ const prepOutlines = <(String, String, List<(String, String)>)>[
 class PrepController extends Notifier<List<Prep>> {
   Timer? _saveTimer;
 
+  /// Změny při psaní, které se ještě nepromítly do [state] (viz [_set]).
+  List<Prep>? _pending;
+
   @override
   List<Prep> build() {
-    ref.onDispose(() => _saveTimer?.cancel());
+    ref.onDispose(() {
+      _saveTimer?.cancel();
+      // Nic z rozepsaného se neztratí.
+      if (_pending case final p?) _save(p);
+    });
     final list = <Prep>[];
     for (final s in ref.read(appPreferencesProvider).preps) {
       try {
@@ -636,15 +643,46 @@ class PrepController extends Notifier<List<Prep>> {
     return list..sort((a, b) => b.updated.compareTo(a.updated));
   }
 
-  void _set(List<Prep> list, {bool debounce = false}) {
-    state = list;
-    void save() => ref.read(appPreferencesProvider).setPreps([
-      for (final p in state) jsonEncode(p.toJson()),
-    ]);
+  /// Aktuální seznam včetně změn, které čekají na promítnutí.
+  List<Prep> get _list => _pending ?? state;
+
+  /// Promítne čekající změny z psaní hned (a uloží je).
+  void _flush() {
+    final pending = _pending;
+    if (pending == null) return;
+    _pending = null;
     _saveTimer?.cancel();
+    state = pending;
+    _save(pending);
+  }
+
+  void _save(List<Prep> list) => ref.read(appPreferencesProvider).setPreps([
+    for (final p in list) jsonEncode(p.toJson()),
+  ]);
+
+  /// [debounce] = časté drobné změny (posouvání rámečku…): ukáží se
+  /// hned, uloží se po chvíli.
+  ///
+  /// [typing] = psaní textu: do [state] se změna promítne až po krátké
+  /// pauze. Jinak by se s každým písmenem znovu sestavil celý editor,
+  /// seznam příprav i vše, co přípravy sleduje – u delší přípravy (celé
+  /// kapitoly, desítky bloků) se pak psaní zadrhávalo. Text je mezitím
+  /// v textovém poli; ostatní akce pracují s čekající verzí ([_list]).
+  void _set(List<Prep> list, {bool debounce = false, bool typing = false}) {
+    _saveTimer?.cancel();
+    if (typing) {
+      _pending = list;
+      _saveTimer = Timer(const Duration(milliseconds: 350), _flush);
+      return;
+    }
+    _pending = null;
+    state = list;
     debounce
-        ? _saveTimer = Timer(const Duration(milliseconds: 500), save)
-        : save();
+        ? _saveTimer = Timer(
+            const Duration(milliseconds: 500),
+            () => _save(state),
+          )
+        : _save(list);
   }
 
   int _newId(Iterable<int> taken) {
@@ -655,7 +693,7 @@ class PrepController extends Notifier<List<Prep>> {
     return id;
   }
 
-  Prep? byId(int id) => state.where((p) => p.id == id).firstOrNull;
+  Prep? byId(int id) => _list.where((p) => p.id == id).firstOrNull;
 
   /// Nová příprava; s šablonou osnovy podle druhu.
   Prep create({
@@ -665,7 +703,7 @@ class PrepController extends Notifier<List<Prep>> {
     bool template = true,
     List<(String, String)>? outline,
   }) {
-    final id = _newId(state.map((p) => p.id));
+    final id = _newId(_list.map((p) => p.id));
     var blockId = id;
     final prep = Prep(
       id: id,
@@ -686,18 +724,57 @@ class PrepController extends Notifier<List<Prep>> {
             ),
       ],
     );
-    _set([prep, ...state]);
+    _set([prep, ..._list]);
     return prep;
   }
 
-  void update(Prep prep, {bool debounce = false}) => _set([
-    prep,
-    for (final p in state)
-      if (p.id != prep.id) p,
-  ], debounce: debounce);
+  void update(Prep prep, {bool debounce = false, bool typing = false}) {
+    // Úprava sestavená ze starší verze (widget ještě nedostal rozepsaný
+    // text) nesmí rozepsaný text přepsat.
+    if (!typing && _pending != null) prep = _rebase(prep);
+    _set(
+      [
+        prep,
+        for (final p in _list)
+          if (p.id != prep.id) p,
+      ],
+      debounce: debounce,
+      typing: typing,
+    );
+  }
+
+  /// Doplní do [prep] rozepsaný text (z [_pending]), který [prep] nemění.
+  Prep _rebase(Prep prep) {
+    final committed = state.where((p) => p.id == prep.id).firstOrNull;
+    final latest = _list.where((p) => p.id == prep.id).firstOrNull;
+    if (committed == null || latest == null || identical(committed, latest)) {
+      return prep;
+    }
+    final was = {for (final b in committed.blocks) b.id: b};
+    final now = {for (final b in latest.blocks) b.id: b};
+    PrepBlock block(PrepBlock b) {
+      final (w, n) = (was[b.id], now[b.id]);
+      if (w == null || n == null) return b;
+      return b.copyWith(
+        text: b.text == w.text ? n.text : b.text,
+        body: b.body == w.body ? n.body : b.body,
+      );
+    }
+
+    return prep.copyWith(
+      title: prep.title == committed.title ? latest.title : prep.title,
+      blocks: [for (final b in prep.blocks) block(b)],
+    );
+  }
+
+  /// Název přípravy při psaní.
+  void setTitle(int prepId, String title) {
+    final prep = byId(prepId);
+    if (prep != null) update(prep.copyWith(title: title), typing: true);
+  }
 
   void remove(int id) => _set([
-    for (final p in state)
+    for (final p in _list)
       if (p.id != id) p,
   ]);
 
@@ -743,7 +820,8 @@ class PrepController extends Notifier<List<Prep>> {
     return block;
   }
 
-  void updateBlock(int prepId, PrepBlock block) {
+  /// [typing] = text bloku z textového pole (viz [_set]).
+  void updateBlock(int prepId, PrepBlock block, {bool typing = false}) {
     final prep = byId(prepId);
     if (prep == null) return;
     update(
@@ -751,6 +829,7 @@ class PrepController extends Notifier<List<Prep>> {
         blocks: [for (final b in prep.blocks) b.id == block.id ? block : b],
       ),
       debounce: true,
+      typing: typing,
     );
   }
 
@@ -797,7 +876,7 @@ class PrepController extends Notifier<List<Prep>> {
     if (replace) {
       saved = prep;
     } else {
-      final id = _newId(state.map((p) => p.id));
+      final id = _newId(_list.map((p) => p.id));
       saved = Prep(
         id: id,
         title: byId(prep.id) == null
@@ -812,7 +891,7 @@ class PrepController extends Notifier<List<Prep>> {
     }
     _set([
       saved,
-      for (final p in state)
+      for (final p in _list)
         if (p.id != saved.id) p,
     ]);
     return saved;
@@ -821,13 +900,13 @@ class PrepController extends Notifier<List<Prep>> {
   static const _copyLabel = 'kopie';
 
   List<Map<String, Object?>> exportList() => [
-    for (final p in state) p.toJson(),
+    for (final p in _list) p.toJson(),
   ];
 
   /// Ze zálohy: doplní přípravy, které tu ještě nejsou. Vrací počet nových.
   int importList(Object? json) {
     if (json is! List) return 0;
-    final list = [...state];
+    final list = [..._list];
     var added = 0;
     for (final item in json) {
       final p = Prep.fromJson(item);

@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -502,15 +500,25 @@ class _NavBar extends StatelessWidget {
         14,
         bottom > 0 ? bottom : (split ? 6 : 12),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+      // Bez rozmazání pozadí (BackdropFilter) – to se přepočítávalo
+      // v každém snímku při posouvání a na telefonech aplikaci brzdilo.
+      child: RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
           child: Container(
             height: split ? 52 : 64,
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerLow.withValues(
-                alpha: 0.86,
+                alpha: 0.97,
               ),
               borderRadius: BorderRadius.circular(30),
               border: Border.all(color: palette.cardBorder),

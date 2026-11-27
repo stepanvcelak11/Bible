@@ -781,8 +781,7 @@ class _PrepHeaderState extends ConsumerState<_PrepHeader> {
               border: InputBorder.none,
               isDense: true,
             ),
-            onChanged: (v) =>
-                controller.update(prep.copyWith(title: v), debounce: true),
+            onChanged: (v) => controller.setTitle(prep.id, v),
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -1336,8 +1335,11 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                     border: InputBorder.none,
                     isDense: true,
                   ),
-                  onChanged: (_) =>
-                      controller.updateBlock(widget.prepId, current()),
+                  onChanged: (_) => controller.updateBlock(
+                    widget.prepId,
+                    current(),
+                    typing: true,
+                  ),
                 ),
               ),
               if (heading) ...[
@@ -1361,8 +1363,11 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                       hintMaxLines: 3,
                       border: InputBorder.none,
                     ),
-                    onChanged: (_) =>
-                        controller.updateBlock(widget.prepId, current()),
+                    onChanged: (_) => controller.updateBlock(
+                      widget.prepId,
+                      current(),
+                      typing: true,
+                    ),
                   ),
                 ),
                 Padding(

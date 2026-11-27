@@ -123,6 +123,30 @@ void main() {
     expect(back.words, greaterThan(3));
   });
 
+  test('psaní: změna se promítne po pauze a nic se neztratí', () async {
+    final c = await container();
+    final ctrl = c.read(prepProvider.notifier);
+    final prep = ctrl.create(kind: PrepKind.sermon);
+    final first = prep.blocks.first;
+    // Psaní: stav (a tedy překreslení) až po krátké pauze.
+    ctrl.updateBlock(prep.id, first.copyWith(text: 'Ahoj'), typing: true);
+    expect(c.read(prepProvider).single.blocks.first.text, first.text);
+    // Úprava ze starší verze bloku (změna druhu) text nepřepíše.
+    ctrl.updateBlock(prep.id, first.copyWith(kind: PrepBlockKind.note));
+    final now = c.read(prepProvider).single.blocks.first;
+    expect((now.text, now.kind), ('Ahoj', PrepBlockKind.note));
+    // Hlavička (verze, kterou naposledy vykreslila) nepřepíše rozepsaný
+    // blok.
+    ctrl.updateBlock(prep.id, now.copyWith(text: 'Ahoj světe'), typing: true);
+    final shown = c.read(prepProvider).single;
+    ctrl.update(shown.copyWith(kind: PrepKind.youth));
+    expect(c.read(prepProvider).single.blocks.first.text, 'Ahoj světe');
+    ctrl.setTitle(prep.id, 'Nový');
+    expect(c.read(prepProvider).single.title, isNot('Nový'));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(c.read(prepProvider).single.title, 'Nový');
+  });
+
   test('starší záloha s jedním hlavním textem', () {
     final p = Prep.fromJson({
       'id': 1,

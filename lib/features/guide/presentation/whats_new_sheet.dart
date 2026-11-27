@@ -11,6 +11,15 @@ const whatsNewVersion = 32;
 
 const _items = [
   (
+    Icons.speed,
+    'Rychlejší příprava a odstavce',
+    'Psaní v delší přípravě (celé kapitoly, desítky bloků) už se '
+        'nezadrhává – je zhruba šestkrát rychlejší. Delší biblický text '
+        'v přípravě, při kázání i v exportu je rozdělený na odstavce '
+        '(u žalmů na sloky) a v editoru se dá rozbalit celý. Spodní lišta '
+        'bez náročného rozmazání pozadí.',
+  ),
+  (
     Icons.drag_indicator,
     'Přetahování do přípravy kázání',
     'V rozdělené obrazovce přetáhnete verš z Bible prstem (podržet '

@@ -94,6 +94,28 @@ List<List<Verse>> splitParagraphs(List<Verse> verses, ParagraphStarts? starts) {
     if (start) out.add([]);
     out.last.add(v);
   }
+  return [for (final p in out) ..._chunk(p)];
+}
+
+/// Dlouhý odstavec rozdělí zhruba po pěti verších – vždy na konci věty,
+/// aby se celá kapitola dobře četla (při kázání i v přípravě).
+List<List<Verse>> _chunk(List<Verse> p) {
+  const max = 6;
+  if (p.length <= max) return [p];
+  final sentenceEnd = RegExp(r'[.!?…][)“”"’»]*\s*$');
+  final out = <List<Verse>>[[]];
+  for (final (i, v) in p.indexed) {
+    final cur = out.last;
+    final left = p.length - i;
+    // Po 4–6 verších zalomit, končí-li předchozí verš větu; nejpozději
+    // po 7. Na konci nenechat osamocený verš nebo dva.
+    final canBreak =
+        cur.length >= 4 &&
+        left >= 3 &&
+        (sentenceEnd.hasMatch(cur.last.text) || cur.length >= max + 1);
+    if (canBreak) out.add([]);
+    out.last.add(v);
+  }
   return out;
 }
 

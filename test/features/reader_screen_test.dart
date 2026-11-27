@@ -68,6 +68,15 @@ void main() {
     await settle(tester);
     expect(find.byType(ReaderScreen), findsOneWidget);
     expect(container.read(shellTabProvider), AppTab.journal);
+    // Dvojklik na předěl panely prohodí (Bible z horní půlky dolů).
+    final before = tester.getCenter(find.byType(ReaderScreen)).dy;
+    final grip = tester.getCenter(find.byTooltip('Co je vedle').first);
+    final at = Offset(tester.view.physicalSize.width / 6, grip.dy);
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(at);
+    await settle(tester);
+    expect(tester.getCenter(find.byType(ReaderScreen)).dy, greaterThan(before));
     // „Bible“ v navigaci = zpět na celou obrazovku.
     await tester.tap(find.text('Bible').last);
     await settle(tester);

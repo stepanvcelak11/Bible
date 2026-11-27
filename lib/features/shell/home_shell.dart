@@ -129,6 +129,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   final _paneNavigator = GlobalKey<NavigatorState>();
   late double _ratio = ref.read(appPreferencesProvider).splitRatio;
 
+  /// Panely rozdělené obrazovky prohozené (dvojklikem na předěl).
+  late bool _swapped = ref.read(appPreferencesProvider).splitSwapped;
+
   Widget _page(AppTab tab) => switch (tab) {
     AppTab.today => const ReadableWidth(maxWidth: 1240, child: TodayScreen()),
     AppTab.bible => const ReaderScreen(),
@@ -229,24 +232,32 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           );
     return LayoutBuilder(
       builder: (context, c) {
-        const handle = 20.0;
+        const handle = 28.0;
         final total = sideBySide ? c.maxWidth : c.maxHeight;
         final first = ((total - handle) * _ratio).roundToDouble();
         final second = total - handle - first;
         // Na tabletu je druhý panel vlevo (u boční navigace) a Bible
-        // vpravo, na telefonu Bible nahoře.
+        // vpravo, na telefonu Bible nahoře. Dvojklik na předěl panely
+        // prohodí ([_swapped]); každý panel si přitom nechá svou velikost.
+        final swapped = _swapped;
+        // Vedlejší panel (Bible) vpravo/nahoře, nebo po prohození vlevo/dole.
+        final sideEnd = sideBySide != swapped;
         final reader = _pane(
           context,
           sideBySide ? Size(first, c.maxHeight) : Size(c.maxWidth, first),
-          removeLeft: sideBySide,
-          removeBottom: !sideBySide,
-          child: side,
+          removeLeft: sideBySide && !swapped,
+          removeRight: sideBySide && swapped,
+          removeTop: !sideBySide && swapped,
+          removeBottom: !sideBySide && !swapped,
+          child: KeyedSubtree(key: const ValueKey('side'), child: side),
         );
         final pane = _pane(
           context,
           sideBySide ? Size(second, c.maxHeight) : Size(c.maxWidth, second),
-          removeRight: sideBySide,
-          removeTop: !sideBySide,
+          removeRight: sideBySide && !swapped,
+          removeLeft: sideBySide && swapped,
+          removeTop: !sideBySide && !swapped,
+          removeBottom: !sideBySide && swapped,
           child: HeroControllerScope.none(
             child: Navigator(
               key: _paneNavigator,
@@ -259,19 +270,26 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         final divider = _SplitHandle(
           vertical: sideBySide,
           onDrag: (delta) => setState(() {
-            // Vodorovně leží Bible vpravo – tažení doleva ji zvětší.
-            final d = sideBySide ? -delta : delta;
+            // Leží-li vedlejší panel vpravo, tažení doleva ho zvětší.
+            final d = sideEnd ? -delta : delta;
             _ratio = (_ratio + d / (total - handle)).clamp(0.3, 0.7);
           }),
           onDragEnd: () =>
               ref.read(appPreferencesProvider).setSplitRatio(_ratio),
           onClose: () => ref.read(splitViewProvider.notifier).set(false),
+          onSwap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _swapped = !_swapped);
+            ref.read(appPreferencesProvider).setSplitSwapped(_swapped);
+          },
           companion: companion,
           onChoose: ref.read(companionTabProvider.notifier).set,
         );
+        final ends = sideEnd ? [pane, reader] : [reader, pane];
+        final children = [ends[0], divider, ends[1]];
         return sideBySide
-            ? Row(children: [pane, divider, reader])
-            : Column(children: [reader, divider, pane]);
+            ? Row(children: children)
+            : Column(children: children);
       },
     );
   }
@@ -320,6 +338,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       onToggleSplit: ref
                           .read(splitViewProvider.notifier)
                           .toggle,
+                      onChooseCompanion: ref
+                          .read(companionTabProvider.notifier)
+                          .set,
                     ),
             ),
             Expanded(
@@ -404,11 +425,13 @@ class _SideRail extends StatelessWidget {
     required this.companion,
     required this.onSelect,
     required this.onToggleSplit,
+    required this.onChooseCompanion,
   });
 
   final AppTab current;
   final bool split;
   final AppTab companion;
+  final ValueChanged<AppTab> onChooseCompanion;
   final ValueChanged<AppTab> onSelect;
   final VoidCallback onToggleSplit;
 
@@ -458,6 +481,25 @@ class _SideRail extends StatelessWidget {
               ),
             ),
           const Spacer(),
+          // V rozdělené obrazovce: co je vedle (velké, dobře trefitelné).
+          if (split)
+            SizedBox(
+              height: 62,
+              child: PopupMenuButton<AppTab>(
+                tooltip: S.splitCompanion,
+                padding: EdgeInsets.zero,
+                onSelected: onChooseCompanion,
+                itemBuilder: (context) => _companionMenu(context, companion),
+                child: IgnorePointer(
+                  child: _NavItem(
+                    icon: Icons.swap_horiz,
+                    label: S.splitCompanionShort,
+                    selected: false,
+                    onTap: () {},
+                  ),
+                ),
+              ),
+            ),
           SizedBox(
             height: 62,
             child: _NavItem(
@@ -610,9 +652,13 @@ class _SplitHandle extends StatelessWidget {
     required this.onDrag,
     required this.onDragEnd,
     required this.onClose,
+    required this.onSwap,
     required this.companion,
     required this.onChoose,
   });
+
+  /// Dvojklik na předěl: prohodit panely.
+  final VoidCallback onSwap;
 
   /// Co je vedle (Bible nebo jiná sekce) a jeho změna.
   final AppTab companion;
@@ -642,13 +688,14 @@ class _SplitHandle extends StatelessWidget {
           : SystemMouseCursors.resizeRow,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onDoubleTap: onSwap,
         onHorizontalDragUpdate: vertical ? (d) => onDrag(d.delta.dx) : null,
         onHorizontalDragEnd: vertical ? (_) => onDragEnd() : null,
         onVerticalDragUpdate: vertical ? null : (d) => onDrag(d.delta.dy),
         onVerticalDragEnd: vertical ? null : (_) => onDragEnd(),
         child: Container(
-          width: vertical ? 20 : double.infinity,
-          height: vertical ? double.infinity : 20,
+          width: vertical ? 28 : double.infinity,
+          height: vertical ? double.infinity : 28,
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLow,
             border: vertical
@@ -664,10 +711,15 @@ class _SplitHandle extends StatelessWidget {
             children: [
               grip,
               // Výběr, co je vedle: Bible, deník, hledání…
+              // Výběr, co je vedle – na opačném konci než křížek.
               Positioned(
-                right: vertical ? null : 40,
-                top: vertical ? 40 : null,
-                child: _CompanionButton(current: companion, onChoose: onChoose),
+                left: vertical ? null : 16,
+                bottom: vertical ? 16 : null,
+                child: _CompanionButton(
+                  current: companion,
+                  onChoose: onChoose,
+                  vertical: vertical,
+                ),
               ),
               // Křížek na konci předělu – mimo text obou panelů.
               Positioned(
@@ -704,49 +756,85 @@ class _SplitHandle extends StatelessWidget {
   }
 }
 
-/// Kulaté tlačítko na předělu: co ukázat ve vedlejším panelu.
+/// Nabídka „Co je vedle“.
+List<PopupMenuEntry<AppTab>> _companionMenu(
+  BuildContext context,
+  AppTab current,
+) => [
+  PopupMenuItem(
+    enabled: false,
+    height: 32,
+    child: Text(
+      S.splitCompanion,
+      style: Theme.of(context).textTheme.labelMedium,
+    ),
+  ),
+  for (final (tab, icon, _, label) in _navItems)
+    CheckedPopupMenuItem(
+      value: tab,
+      checked: tab == current,
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 12),
+          Text(label),
+        ],
+      ),
+    ),
+];
+
+/// Tlačítko na předělu: co ukázat ve vedlejším panelu (ikona sekce
+/// a šipky „vyměnit“).
 class _CompanionButton extends StatelessWidget {
-  const _CompanionButton({required this.current, required this.onChoose});
+  const _CompanionButton({
+    required this.current,
+    required this.onChoose,
+    required this.vertical,
+  });
 
   final AppTab current;
   final ValueChanged<AppTab> onChoose;
 
+  /// Svislý předěl – ikony pod sebou.
+  final bool vertical;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final item = _navItems.firstWhere((i) => i.$1 == current);
+    final icons = [
+      Icon(item.$2, size: 18, color: palette.gold),
+      Icon(
+        vertical ? Icons.swap_vert : Icons.swap_horiz,
+        size: 16,
+        color: palette.gold,
+      ),
+    ];
     return PopupMenuButton<AppTab>(
       tooltip: S.splitCompanion,
       padding: EdgeInsets.zero,
       onSelected: onChoose,
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          enabled: false,
-          height: 32,
-          child: Text(S.splitCompanion, style: theme.textTheme.labelMedium),
-        ),
-        for (final (tab, icon, _, label) in _navItems)
-          CheckedPopupMenuItem(
-            value: tab,
-            checked: tab == current,
-            child: Row(
-              children: [
-                Icon(icon, size: 20),
-                const SizedBox(width: 12),
-                Text(label),
-              ],
-            ),
+      itemBuilder: (context) => _companionMenu(context, current),
+      child: Container(
+        width: vertical ? 26 : 56,
+        height: vertical ? 56 : 26,
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            palette.gold.withValues(alpha: 0.18),
+            Theme.of(context).colorScheme.surfaceContainerLow,
           ),
-      ],
-      child: Material(
-        color: palette.gold.withValues(alpha: 0.18),
-        shape: CircleBorder(side: BorderSide(color: palette.gold)),
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child: Icon(item.$2, size: 12, color: palette.gold),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: palette.gold),
         ),
+        child: vertical
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: icons,
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: icons,
+              ),
       ),
     );
   }

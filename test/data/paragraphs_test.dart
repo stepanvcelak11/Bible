@@ -23,17 +23,18 @@ void main() {
 
   List<Verse> verses(String tid, int book, int ch, int n) => [
     for (var v = 1; v <= n; v++)
-      Verse(translationId: tid, ref: VerseRef(book, ch, v), text: 'v$v'),
+      Verse(translationId: tid, ref: VerseRef(book, ch, v), text: 'Verš $v.'),
   ];
 
   test('celá kapitola BKR se rozdělí na odstavce', () {
     final starts = load();
     expect(starts.length, 66);
-    // Jan 1: Slovo (1–9), přišel do světa (10–18), svědectví Jana (19…).
+    // Jan 1: Slovo (1–9), přišel do světa (10–18), svědectví Jana (19…);
+    // delší odstavce zhruba po pěti verších na konci věty.
     final paras = splitParagraphs(verses('BKR', 43, 1, 51), starts);
-    expect(paras.length, greaterThan(5));
-    expect(paras[0].map((v) => v.ref.verse), [for (var v = 1; v <= 9; v++) v]);
-    expect(paras[1].first.ref.verse, 10);
+    expect(paras.length, greaterThan(8));
+    expect([for (final p in paras.take(3)) p.first.ref.verse], [1, 5, 10]);
+    expect(paras.every((p) => p.length <= 7), isTrue);
     expect(paragraphText(verses('BKR', 43, 1, 12), starts), contains('\n\n'));
   });
 

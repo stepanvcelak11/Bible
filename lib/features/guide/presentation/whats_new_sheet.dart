@@ -15,8 +15,8 @@ const _items = [
     'Rychlejší příprava a odstavce',
     'Psaní v delší přípravě (celé kapitoly, desítky bloků) už se '
         'nezadrhává – je zhruba šestkrát rychlejší. Delší biblický text '
-        'v přípravě, při kázání i v exportu je rozdělený na odstavce '
-        '(u žalmů na sloky) a v editoru se dá rozbalit celý. Spodní lišta '
+        'v přípravě, při kázání i v exportu je rozdělený na kratší odstavce '
+        '(zhruba po pěti verších, vždy na konci věty) a v editoru se dá rozbalit celý. Spodní lišta '
         'bez náročného rozmazání pozadí.',
   ),
   (
@@ -31,8 +31,9 @@ const _items = [
   (
     Icons.vertical_split_outlined,
     'Vedle přípravy cokoli',
-    'Kulaté tlačítko na předělu rozdělené obrazovky určí, co je vedle: '
-        'Bible, Deník, Hledání, Studium nebo Dnes. Čísla veršů v Bibli '
+    'Tlačítko na předělu rozdělené obrazovky (na tabletu i „Vedle“ '
+        'v boční liště) určí, co je vedle: Bible, Deník, Hledání, Studium '
+        'nebo Dnes. Dvojklik na předěl obě poloviny prohodí. Čísla veršů v Bibli '
         'jsou větší a přehled novinek už se sám neotevírá – najdete ho '
         'v Průvodci aplikací.',
   ),

@@ -23,6 +23,13 @@
 
   <style>
     html, body { margin: 0; height: 100%; background: #F7F1E6; }
+    /* Podržení prstu patří aplikaci (tažení veršů, rychlé akce) – ne
+       nabídce prohlížeče ani výběru textu stránky. */
+    body {
+      -webkit-touch-callout: none; -webkit-user-select: none;
+      user-select: none; -webkit-tap-highlight-color: transparent;
+    }
+    input, textarea { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
     @media (prefers-color-scheme: dark) { html, body { background: #1C1A17; } }
     #splash {
       position: fixed; inset: 0; display: flex; align-items: center;
@@ -30,6 +37,15 @@
       transition: opacity .3s;
     }
   </style>
+  <script>
+    // Kontextová nabídka prohlížeče (Android: podržení prstu) by se prala
+    // s tažením veršů do přípravy. V textových polích zůstává.
+    document.addEventListener('contextmenu', function (e) {
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+    });
+  </script>
 </head>
 <body>
   <div id="splash">Načítám…</div>

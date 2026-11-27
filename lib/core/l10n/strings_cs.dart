@@ -682,6 +682,7 @@ abstract final class S {
   static const prepTextLess = 'Sbalit text';
   static const prepDropEnd = 'Pusťte sem – přidá se na konec';
   static const splitCompanion = 'Co je vedle';
+  static const splitCompanionShort = 'Vedle';
   static const prepTabSearch = 'Hledat';
   static const prepTabContext = 'K textu';
   static const prepTabOutline = 'Osnovy';

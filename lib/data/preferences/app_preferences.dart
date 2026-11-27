@@ -96,6 +96,11 @@ class AppPreferences {
   bool get splitView => _prefs.getBool(_splitView) ?? false;
   Future<void> setSplitView(bool value) => _prefs.setBool(_splitView, value);
 
+  /// Panely rozdělené obrazovky prohozené (dvojklik na předěl).
+  bool get splitSwapped => _prefs.getBool('shell.splitSwapped') ?? false;
+  Future<void> setSplitSwapped(bool value) =>
+      _prefs.setBool('shell.splitSwapped', value);
+
   /// Co je v rozdělené obrazovce vedle (název `AppTab`, výchozí Bible).
   String? get splitCompanion => _prefs.getString('shell.splitCompanion');
   Future<void> setSplitCompanion(String value) =>

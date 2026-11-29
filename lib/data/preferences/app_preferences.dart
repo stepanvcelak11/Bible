@@ -96,6 +96,11 @@ class AppPreferences {
   bool get splitView => _prefs.getBool(_splitView) ?? false;
   Future<void> setSplitView(bool value) => _prefs.setBool(_splitView, value);
 
+  /// Tempo řeči pro odhad délky kázání (slov za minutu).
+  int get prepWordsPerMinute => _prefs.getInt('prep.wpm') ?? 135;
+  Future<void> setPrepWordsPerMinute(int value) =>
+      _prefs.setInt('prep.wpm', value);
+
   /// Skryté části aplikace (viz `UiPart`).
   List<String> get hiddenParts => _prefs.getStringList('ui.hidden') ?? const [];
   Future<void> setHiddenParts(List<String> value) =>

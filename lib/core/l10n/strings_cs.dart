@@ -670,6 +670,24 @@ abstract final class S {
   static const prepDate = 'Datum';
   static String prepStats(int blocks, int words, int minutes) =>
       '${prepBlocks(blocks)} · $words slov · asi $minutes min';
+  static const prepLengthOwn = 'slov vašeho textu';
+  static const prepLengthBible = 'slov čtené Bible';
+  static String prepLengthPace(int wpm) => 'při $wpm slovech/min';
+  static String prepSectionLength(int own, int bible, int min) =>
+      '$own slov${bible > 0 ? ' + $bible z Bible' : ''} · ≈ $min min';
+  static const prepPaceTitle = 'Jak rychle mluvíte?';
+  static const prepPaceIntro =
+      'Podle tempa se odhaduje délka kázání. Bible se počítá o něco '
+      'pomaleji – čte se zřetelně. Tip: změřte si zkoušku kázání a zvolte, '
+      'co vám sedí.';
+  static const prepPaces = [
+    (100, 'Pomalu, s pauzami'),
+    (120, 'Klidně'),
+    (135, 'Běžně'),
+    (150, 'Svižně'),
+    (170, 'Rychle'),
+  ];
+  static String prepPaceWpm(int wpm) => '$wpm slov za minutu';
   static const prepConnections = 'Souvislosti';
   static const prepChangeTo = 'Změnit na';
   static const prepHintHeading = 'Název bodu…';

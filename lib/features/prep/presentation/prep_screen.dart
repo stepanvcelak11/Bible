@@ -37,6 +37,7 @@ import 'prep_drag.dart';
 
 part 'prep_board.dart';
 part 'prep_export.dart';
+part 'prep_length.dart';
 part 'prep_present.dart';
 part 'prep_series.dart';
 
@@ -96,12 +97,6 @@ String _blockHint(PrepBlockKind k) => switch (k) {
 };
 
 String _date(DateTime d) => '${d.day}. ${d.month}. ${d.year}';
-
-/// Odhad délky projevu (asi 130 slov za minutu + čtení veršů).
-int _minutes(Prep p) {
-  final verses = p.blocks.where((b) => b.kind == PrepBlockKind.verse).length;
-  return ((p.words / 130) + verses * 0.5).ceil();
-}
 
 // --- Seznam -------------------------------------------------------------------
 
@@ -923,11 +918,8 @@ class _PrepHeaderState extends ConsumerState<_PrepHeader> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            S.prepStats(prep.blocks.length, prep.words, _minutes(prep)),
-            style: theme.textTheme.labelSmall?.copyWith(color: palette.muted),
-          ),
+          const SizedBox(height: 10),
+          _PrepLength(prep: prep),
           _Preached(prep: prep),
         ],
       ),
@@ -1447,6 +1439,8 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
                     ),
                   ),
                 ),
+                // Kolik slov a minut má tento bod i s tím, co je pod ním.
+                _SectionLength(prepId: widget.prepId, headingId: b.id),
                 Padding(
                   padding: const EdgeInsets.only(top: 6, right: 8),
                   child: Wrap(

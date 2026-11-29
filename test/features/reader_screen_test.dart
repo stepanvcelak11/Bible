@@ -264,6 +264,18 @@ void main() {
     await settle(tester);
     // Editor: název, hlavní text, osnova kázání s místem pro psaní.
     expect(find.text('Dobrý pastýř'), findsOneWidget);
+    // Délka: slova vlastního textu, čtené Bible a odhad času.
+    expect(find.text('slov čtené Bible'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Úvod'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ReorderableListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Úvod'), findsOneWidget);
     expect(find.text('Čím zaujmout? O čem to dnes bude?'), findsOneWidget);
     await tester.enterText(
@@ -278,6 +290,26 @@ void main() {
     expect(blocks[1].body, 'Kdo z vás někdy pásl ovce?');
     expect(blocks[2].kind, PrepBlockKind.note);
     // Další hlavní text: kniha → kapitola → klepnutí na verš.
+    await tester.scrollUntilVisible(
+      find.text('Další text'),
+      -200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ReorderableListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.drag(
+      find
+          .descendant(
+            of: find.byType(ReorderableListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+      const Offset(0, 400),
+    );
+    await settle(tester);
     await tester.tap(find.text('Další text'));
     await settle(tester);
     await tester.tap(find.text('Jan'));

@@ -774,6 +774,10 @@ abstract final class S {
   static const bibleMapTapChapter =
       'Klepnutím na kapitolu ji otevřete v Bibli.';
   static const uiVisibility = 'Co zobrazovat';
+  static const uiScale = 'Velikost aplikace';
+  static const uiScaleHint =
+      'Zmenší nebo zvětší celou aplikaci – ikony, tlačítka i texty, jako '
+      'lupa v prohlížeči. Písmo Bible se nastavuje zvlášť níže.';
   static const uiVisibilityHint =
       'Skrýt sekce, karty a nástroje, které nepoužíváte';
   static const uiVisibilityIntro =

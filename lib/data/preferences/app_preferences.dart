@@ -96,6 +96,10 @@ class AppPreferences {
   bool get splitView => _prefs.getBool(_splitView) ?? false;
   Future<void> setSplitView(bool value) => _prefs.setBool(_splitView, value);
 
+  /// Velikost celé aplikace (lupa, 0,8–1,25).
+  double get uiScale => _prefs.getDouble('ui.scale') ?? 1;
+  Future<void> setUiScale(double value) => _prefs.setDouble('ui.scale', value);
+
   /// Tempo řeči pro odhad délky kázání (slov za minutu).
   int get prepWordsPerMinute => _prefs.getInt('prep.wpm') ?? 135;
   Future<void> setPrepWordsPerMinute(int value) =>

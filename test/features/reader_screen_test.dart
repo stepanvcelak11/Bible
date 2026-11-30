@@ -39,6 +39,8 @@ import 'package:bible_reader/features/progress/presentation/bible_map_screen.dar
 
 import 'package:bible_reader/domain/entities/content_entities.dart';
 
+import 'package:bible_reader/core/widgets/ui_zoom.dart';
+
 import '../helpers/test_databases.dart';
 
 void main() {
@@ -223,6 +225,20 @@ void main() {
     final planned = container.read(prepProvider).first;
     expect(planned.date!.day, 15);
     expect(find.byType(PrepEditorScreen), findsOneWidget);
+  });
+
+  appTest('velikost aplikace jako lupa', (tester) async {
+    await pumpApp(tester, openBible: false);
+    double width() =>
+        MediaQuery.sizeOf(tester.element(find.byType(HomeShell))).width;
+    final normal = width();
+    container.read(uiScaleProvider.notifier).set(0.8);
+    await settle(tester);
+    // Menší aplikace = víc místa (jako oddálení v prohlížeči).
+    expect(width(), closeTo(normal / 0.8, 0.5));
+    container.read(uiScaleProvider.notifier).set(1);
+    await settle(tester);
+    expect(width(), closeTo(normal, 0.5));
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

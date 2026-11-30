@@ -7,6 +7,7 @@ import 'core/install/browser_chrome.dart';
 import 'core/l10n/strings_cs.dart';
 import 'core/theme/app_background.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/ui_zoom.dart';
 import 'domain/entities/reader_settings.dart';
 import 'features/shell/home_shell.dart';
 import 'features/settings/application/reader_settings_controller.dart';
@@ -22,6 +23,7 @@ class BibleApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(readerSettingsProvider.select((s) => s.themeMode));
     final accent = ref.watch(readerSettingsProvider.select((s) => s.accent));
+    final scale = ref.watch(uiScaleProvider);
     return MaterialApp(
       title: S.appName,
       debugShowCheckedModeBanner: false,
@@ -43,7 +45,7 @@ class BibleApp extends ConsumerWidget {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => setBrowserThemeColor(color),
         );
-        return child!;
+        return UiZoom(scale: scale, child: child!);
       },
       home: const HomeShell(),
     );

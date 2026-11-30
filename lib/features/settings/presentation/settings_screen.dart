@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ui_visibility_screen.dart';
+import '../../../core/widgets/ui_zoom.dart';
 
 import '../../prep/application/prep_controller.dart';
 import '../../guide/presentation/guide_screen.dart';
@@ -68,6 +69,22 @@ class SettingsScreen extends ConsumerWidget {
                 value: settings.themeMode,
                 onChanged: (v) => ctl.setThemeMode(v),
               ),
+            ),
+            const _Header(S.uiScale),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: PillSwitch<double>(
+                options: [
+                  for (final v in UiScale.options)
+                    PillOption(v, '${(v * 100).round()} %'),
+                ],
+                value: ref.watch(uiScaleProvider),
+                onChanged: (v) => ref.read(uiScaleProvider.notifier).set(v),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+              child: Text(S.uiScaleHint, style: theme.textTheme.bodySmall),
             ),
             const _Header(S.accentColor),
             const _AccentPicker(),

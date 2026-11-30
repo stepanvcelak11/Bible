@@ -50,6 +50,8 @@ import 'package:bible_reader/features/search/presentation/search_screen.dart';
 
 import 'package:bible_reader/features/journal/presentation/journal_screen.dart';
 
+import 'package:bible_reader/features/navigation/presentation/book_picker_screen.dart';
+
 import '../helpers/test_databases.dart';
 
 void main() {
@@ -373,6 +375,41 @@ void main() {
     await tester.tap(find.text('Deník').first);
     await settle(tester);
     expect(find.byType(PrepListScreen), findsNothing);
+  });
+
+  appTest('split: výběr knihy jen v polovině s Biblí', (tester) async {
+    await pumpApp(tester, openBible: false);
+    container.read(splitViewProvider.notifier).set(true);
+    await settle(tester);
+    await tester.tap(find.text('Studium').last);
+    await settle(tester);
+    openBookPicker(tester.element(find.byType(ReaderScreen)));
+    await settle(tester);
+    // Výběr knihy je vidět a Studium vedle taky.
+    expect(find.byType(BookPickerScreen), findsOneWidget);
+    expect(find.byType(StudyHubScreen), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(BookPickerScreen),
+        matching: find.byType(TextField),
+      ),
+      'J 3',
+    );
+    await settle(tester);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(BookPickerScreen),
+            matching: find.textContaining('Jan 3'),
+          )
+          .first,
+    );
+    await settle(tester);
+    // Výběr se zavřel, Bible je na J 3, Studium vedle zůstalo.
+    expect(find.byType(BookPickerScreen), findsNothing);
+    expect(find.byType(StudyHubScreen), findsOneWidget);
+    final pos = container.read(readingPositionProvider);
+    expect((pos.bookId, pos.chapter), (43, 3));
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

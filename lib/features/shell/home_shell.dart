@@ -92,6 +92,9 @@ final shellTabProvider = NotifierProvider<ShellTabController, AppTab>(
   ShellTabController.new,
 );
 
+/// Navigace poloviny s Biblí v rozdělené obrazovce (výběr knihy aj.).
+final readerPaneNavigator = GlobalKey<NavigatorState>();
+
 /// Otevře čtečku na daném verši (z hledání, deníku, map, souvislostí…).
 ///
 /// [from] = číslování, ve kterém je [target] zapsaný; výchozí je kanonické
@@ -111,8 +114,10 @@ void openReaderAt(
     ref.read(sidePageProvider.notifier).close();
     ref.read(companionTabProvider.notifier).set(AppTab.bible);
     // Bible je vidět vedle – stránka ve druhém panelu zůstane otevřená,
-    // zavřou se jen vyskakovací okna a listy.
+    // zavřou se jen vyskakovací okna a listy (a v polovině s Biblí např.
+    // výběr knihy).
     Navigator.of(context).popUntil((route) => route is! PopupRoute);
+    readerPaneNavigator.currentState?.popUntil((r) => r.isFirst);
     return;
   }
   ref.read(shellTabProvider.notifier).select(AppTab.bible);
@@ -360,7 +365,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ),
           )
         : companion == AppTab.bible
-        ? const ReaderScreen()
+        // Vlastní navigace: výběr knihy a další stránky z Bible se otevřou
+        // jen v její polovině, ne přes celou obrazovku.
+        ? HeroControllerScope.none(
+            child: Navigator(
+              key: readerPaneNavigator,
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) => const ReaderScreen(),
+              ),
+            ),
+          )
         : HeroControllerScope.none(
             child: Navigator(
               key: ValueKey('companion-${companion.name}'),

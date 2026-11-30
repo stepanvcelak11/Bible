@@ -41,6 +41,8 @@ import 'package:bible_reader/domain/entities/content_entities.dart';
 
 import 'package:bible_reader/core/widgets/ui_zoom.dart';
 
+import 'package:bible_reader/features/search/presentation/search_screen.dart';
+
 import '../helpers/test_databases.dart';
 
 void main() {
@@ -311,6 +313,27 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  appTest('hledání z Bible ve splitu jen v polovině s Biblí', (tester) async {
+    await pumpApp(tester, openBible: false);
+    container.read(splitViewProvider.notifier).set(true);
+    await settle(tester);
+    final before = container.read(shellTabProvider);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ReaderScreen),
+        matching: find.byTooltip('Hledat'),
+      ),
+    );
+    await settle(tester);
+    // Druhá polovina beze změny, Bible nahrazena hledáním.
+    expect(container.read(shellTabProvider), before);
+    expect(find.byType(ReaderScreen), findsNothing);
+    expect(find.byType(SearchScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Zpět do Bible'));
+    await settle(tester);
+    expect(find.byType(ReaderScreen), findsOneWidget);
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

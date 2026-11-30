@@ -19,6 +19,8 @@ import '../../maps/presentation/maps_screen.dart';
 import '../../navigation/presentation/book_picker_screen.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../shell/home_shell.dart';
+import '../../shell/side_page.dart';
+import '../../search/presentation/search_screen.dart';
 import '../../study/presentation/book_intro_sheet.dart';
 import '../../translations/presentation/library_screen.dart';
 import '../../translations/application/translation_controller.dart';
@@ -187,9 +189,7 @@ class _TopBar extends ConsumerWidget {
                   IconButton(
                     tooltip: S.search,
                     icon: const Icon(Icons.search),
-                    onPressed: () => ref
-                        .read(shellTabProvider.notifier)
-                        .select(AppTab.search),
+                    onPressed: () => openReaderSearch(ref),
                   ),
                   Tooltip(
                     message: S.selectTranslation,
@@ -693,3 +693,34 @@ class _PagerState extends ConsumerState<_Pager> {
 
 Future<void> openBookPicker(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => const BookPickerScreen()));
+
+/// Hledání z Bible. V rozdělené obrazovce se otevře v polovině s Biblí
+/// (druhá polovina, např. příprava, zůstane); výsledek vrátí Bibli
+/// na nalezené místo.
+void openReaderSearch(WidgetRef ref) {
+  if (!ref.read(splitViewProvider)) {
+    ref.read(shellTabProvider.notifier).select(AppTab.search);
+    return;
+  }
+  openBeside(ref, SidePage('search', (_) => const _SideSearch()));
+}
+
+class _SideSearch extends ConsumerWidget {
+  const _SideSearch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Stack(
+    children: [
+      const SearchScreen(),
+      Positioned(
+        top: MediaQuery.paddingOf(context).top + 6,
+        right: 6,
+        child: IconButton.filledTonal(
+          tooltip: S.backToBible,
+          icon: const Icon(Icons.menu_book_outlined),
+          onPressed: () => ref.read(sidePageProvider.notifier).close(),
+        ),
+      ),
+    ],
+  );
+}

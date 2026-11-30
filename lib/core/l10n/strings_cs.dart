@@ -785,6 +785,7 @@ abstract final class S {
       'Klepnutím na kapitolu ji otevřete v Bibli.';
   static const uiVisibility = 'Co zobrazovat';
   static const uiScale = 'Velikost aplikace';
+  static const backToBible = 'Zpět do Bible';
   static const uiScaleHint =
       'Zmenší nebo zvětší celou aplikaci – ikony, tlačítka i texty, jako '
       'lupa v prohlížeči. Písmo Bible se nastavuje zvlášť níže.';

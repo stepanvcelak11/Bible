@@ -24,6 +24,7 @@ import '../../search/application/reference_parser.dart';
 import '../../search/presentation/search_screen.dart';
 import '../../shell/home_shell.dart';
 import '../../shell/quick_access.dart';
+import '../../shell/side_page.dart';
 import '../../study/application/study_providers.dart';
 import '../../study/presentation/study_pack_screen.dart';
 import '../../translations/application/translation_controller.dart';
@@ -40,6 +41,7 @@ part 'prep_export.dart';
 part 'prep_length.dart';
 part 'prep_present.dart';
 part 'prep_series.dart';
+part 'prep_side.dart';
 
 void openPreps(BuildContext context) =>
     Navigator.of(context)
@@ -97,6 +99,11 @@ String _blockHint(PrepBlockKind k) => switch (k) {
 };
 
 String _date(DateTime d) => '${d.day}. ${d.month}. ${d.year}';
+
+/// Převezme text uložený jinde do pole, ve kterém se zrovna nepíše.
+void _sync(TextEditingController c, FocusNode focus, String value) {
+  if (!focus.hasFocus && c.text != value) c.text = value;
+}
 
 // --- Seznam -------------------------------------------------------------------
 
@@ -682,6 +689,10 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
                             PrepPresentScreen(prepId: prepId, rehearsal: true),
                       ),
                     );
+                  case 'preview':
+                    openPrepPreviewBeside(context, ref, prepId);
+                  case 'scratch':
+                    openPrepScratchBeside(context, ref, prepId);
                   case 'layout':
                     await saveCurrentWorkspace(context, ref);
                   case 'export':
@@ -717,6 +728,22 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
                   child: ListTile(
                     leading: Icon(Icons.design_services_outlined),
                     title: Text(S.prepRehearsalMenu),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'preview',
+                  child: ListTile(
+                    leading: Icon(Icons.chrome_reader_mode_outlined),
+                    title: Text(S.prepPreviewBeside),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'scratch',
+                  child: ListTile(
+                    leading: Icon(Icons.edit_note),
+                    title: Text(S.prepScratchBeside),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -803,9 +830,19 @@ class _PrepHeader extends ConsumerStatefulWidget {
 class _PrepHeaderState extends ConsumerState<_PrepHeader> {
   late final _title = TextEditingController(text: widget.prep.title);
 
+  final _titleFocus = FocusNode();
+
+  @override
+  void didUpdateWidget(_PrepHeader old) {
+    super.didUpdateWidget(old);
+    // Stejná příprava upravená jinde (druhá polovina obrazovky).
+    _sync(_title, _titleFocus, widget.prep.title);
+  }
+
   @override
   void dispose() {
     _title.dispose();
+    _titleFocus.dispose();
     super.dispose();
   }
 
@@ -822,6 +859,7 @@ class _PrepHeaderState extends ConsumerState<_PrepHeader> {
         children: [
           TextField(
             controller: _title,
+            focusNode: _titleFocus,
             textCapitalization: TextCapitalization.sentences,
             style: theme.textTheme.headlineSmall,
             maxLines: null,
@@ -1218,6 +1256,15 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
   late final _body = TextEditingController(text: widget.block.body);
   final _focus = FocusNode();
   final _bodyFocus = FocusNode();
+
+  @override
+  void didUpdateWidget(_BlockCard old) {
+    super.didUpdateWidget(old);
+    // Text změněný jinde (druhá polovina obrazovky, mapa osnovy) – tady
+    // se zrovna nepíše, tak ho převzít.
+    _sync(_text, _focus, widget.block.text);
+    _sync(_body, _bodyFocus, widget.block.body);
+  }
 
   @override
   void initState() {

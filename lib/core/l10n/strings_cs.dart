@@ -701,6 +701,16 @@ abstract final class S {
   static const prepAdded = 'Přidáno do přípravy';
   static const prepDragHint = 'Pusťte na místo v přípravě';
   static const prepTextAll = 'Celý text';
+  static const prepPreview = 'Náhled přípravy';
+  static const prepPreviewBeside = 'Náhled vedle (listovat)';
+  static const prepScratch = 'Zápisník';
+  static const prepScratchBeside = 'Zápisník vedle';
+  static const prepScratchIntro =
+      'Volné místo na myšlenky – pište, přepisujte. Hotový odstavec (oddělený '
+      'prázdným řádkem) přenesete do přípravy tlačítkem nahoře; přenese se ten, '
+      've kterém je kurzor.';
+  static const prepScratchHint = 'Myšlenky ke kázání…';
+  static const prepScratchMove = 'Přenést odstavec do přípravy jako…';
   static String prepUsesChip(int n) => n == 1
       ? 'Už v 1 přípravě'
       : (n < 5 ? 'Už ve $n přípravách' : 'Už v $n přípravách');

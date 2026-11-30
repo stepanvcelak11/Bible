@@ -31,7 +31,7 @@ import 'package:bible_reader/features/translations/application/translation_contr
 
 import 'package:bible_reader/features/shell/quick_access.dart';
 import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
-    show PrepEditorScreen;
+    show PrepEditorScreen, PrepScratchScreen, PrepPreviewScreen;
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
@@ -239,6 +239,78 @@ void main() {
     container.read(uiScaleProvider.notifier).set(1);
     await settle(tester);
     expect(width(), closeTo(normal, 0.5));
+  });
+
+  appTest('příprava: zápisník a náhled vedle editoru', (tester) async {
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    await pumpApp(tester, openBible: false);
+    tester.view.physicalSize = const Size(2400, 1600);
+    final prep = container
+        .read(prepProvider.notifier)
+        .create(title: 'Dobrý pastýř', template: false);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrepEditorScreen(prepId: prep.id),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byTooltip('Zobrazit nabídku').last);
+    await settle(tester);
+    await tester.tap(find.text('Zápisník vedle'));
+    await settle(tester);
+    expect(container.read(splitViewProvider), isTrue);
+    expect(find.byType(PrepEditorScreen), findsOneWidget);
+    expect(find.byType(PrepScratchScreen), findsOneWidget);
+    // Napsat dva odstavce, první přenést do přípravy jako otázku.
+    final field = find.descendant(
+      of: find.byType(PrepScratchScreen),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'Kdo je můj pastýř?\n\nDalší myšlenka');
+    await tester.tap(field);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'Kdo je můj pastýř?\n\nDalší myšlenka',
+        selection: TextSelection.collapsed(offset: 3),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byTooltip('Přenést odstavec do přípravy jako…'));
+    await settle(tester);
+    await tester.tap(find.text('Otázka').last);
+    await settle(tester);
+    final now = container.read(prepProvider.notifier).byId(prep.id)!;
+    expect(now.blocks.last.text, 'Kdo je můj pastýř?');
+    expect(now.blocks.last.kind, PrepBlockKind.question);
+    expect(now.scratch, 'Další myšlenka');
+    // Náhled vedle místo zápisníku.
+    await tester.tap(
+      find.descendant(
+        of: find.descendant(
+          of: find.byType(PrepEditorScreen),
+          matching: find.byType(AppBar),
+        ),
+        matching: find.byTooltip('Zobrazit nabídku'),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Náhled vedle (listovat)'));
+    await settle(tester);
+    expect(find.byType(PrepPreviewScreen), findsOneWidget);
+    expect(find.text('Kdo je můj pastýř?'), findsWidgets);
+    // Úprava jinde (druhá polovina) se v editoru projeví.
+    container.read(prepProvider.notifier).setTitle(prep.id, 'Pastýř a ovce');
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(PrepEditorScreen),
+        matching: find.text('Pastýř a ovce'),
+      ),
+      findsOneWidget,
+    );
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

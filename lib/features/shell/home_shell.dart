@@ -21,6 +21,7 @@ import '../prep/presentation/prep_screen.dart' show PrepEditorScreen, newPrep;
 import '../prep/application/prep_controller.dart' show prepProvider;
 import '../settings/application/ui_visibility.dart';
 import 'quick_access.dart';
+import 'side_page.dart';
 import 'quick_add.dart';
 
 enum AppTab { today, bible, study, search, journal }
@@ -107,6 +108,7 @@ void openReaderAt(
   ref.read(readingPositionProvider.notifier).jumpTo(target);
   ref.read(controlsVisibleProvider.notifier).show();
   if (ref.read(splitViewProvider)) {
+    ref.read(sidePageProvider.notifier).close();
     ref.read(companionTabProvider.notifier).set(AppTab.bible);
     // Bible je vidět vedle – stránka ve druhém panelu zůstane otevřená,
     // zavřou se jen vyskakovací okna a listy.
@@ -312,7 +314,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }) {
     // Vedlejší panel: Bible, nebo jiná sekce s vlastní navigací (stránky
     // z ní se otevírají v něm).
-    final side = companion == AppTab.bible
+    final sidePage = ref.watch(sidePageProvider);
+    final side = sidePage != null
+        ? HeroControllerScope.none(
+            child: Navigator(
+              key: ValueKey('side-${sidePage.key}'),
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                pageBuilder: (context, _, _) => sidePage.builder(context),
+              ),
+            ),
+          )
+        : companion == AppTab.bible
         ? const ReaderScreen()
         : HeroControllerScope.none(
             child: Navigator(
@@ -375,7 +387,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ref.read(appPreferencesProvider).setSplitSwapped(_swapped);
           },
           companion: companion,
-          onChoose: ref.read(companionTabProvider.notifier).set,
+          onChoose: (t) {
+            ref.read(sidePageProvider.notifier).close();
+            ref.read(companionTabProvider.notifier).set(t);
+          },
           onSaveLayout: () => saveCurrentWorkspace(context, ref),
         );
         final ends = sideEnd ? [pane, reader] : [reader, pane];
@@ -455,9 +470,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       onToggleSplit: ref
                           .read(splitViewProvider.notifier)
                           .toggle,
-                      onChooseCompanion: ref
-                          .read(companionTabProvider.notifier)
-                          .set,
+                      onChooseCompanion: (t) {
+                        ref.read(sidePageProvider.notifier).close();
+                        ref.read(companionTabProvider.notifier).set(t);
+                      },
                       onSaveLayout: () => saveCurrentWorkspace(context, ref),
                     ),
             ),
@@ -575,80 +591,98 @@ class _SideRail extends StatelessWidget {
         color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
         border: Border(right: BorderSide(color: palette.cardBorder)),
       ),
-      child: Column(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            margin: const EdgeInsets.only(bottom: 20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [palette.heroStart, palette.heroEnd],
-              ),
-            ),
-            child: Icon(Icons.auto_stories, color: palette.onHero, size: 22),
-          ),
-          // Rychle zapsat (poznámka, modlitba, nápad, záložka).
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: SizedBox(
-              height: 62,
-              child: _NavItem(
-                icon: Icons.add_circle_outline,
-                label: S.quickAddShort,
-                selected: false,
-                onTap: () => showQuickAdd(context),
-              ),
-            ),
-          ),
-          for (final (tab, icon, activeIcon, label) in _navItems)
-            if (!hidden.contains('tab.${tab.name}'))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: SizedBox(
-                  height: 62,
-                  child: _NavItem(
-                    icon: tab == current ? activeIcon : icon,
-                    label: label,
-                    selected: tab == current || (split && tab == companion),
-                    onTap: () => onSelect(tab),
+      // Na nižší obrazovce (tablet na šířku) se lišta dá posouvat.
+      child: LayoutBuilder(
+        builder: (context, c) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    margin: const EdgeInsets.only(bottom: 20),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [palette.heroStart, palette.heroEnd],
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.auto_stories,
+                      color: palette.onHero,
+                      size: 22,
+                    ),
                   ),
-                ),
-              ),
-          const Spacer(),
-          // V rozdělené obrazovce: co je vedle (velké, dobře trefitelné).
-          if (split)
-            SizedBox(
-              height: 62,
-              child: PopupMenuButton<Object>(
-                tooltip: S.splitCompanion,
-                padding: EdgeInsets.zero,
-                onSelected: (v) =>
-                    v is AppTab ? onChooseCompanion(v) : onSaveLayout(),
-                itemBuilder: (context) => _companionMenu(context, companion),
-                child: IgnorePointer(
-                  child: _NavItem(
-                    icon: Icons.swap_horiz,
-                    label: S.splitCompanionShort,
-                    selected: false,
-                    onTap: () {},
+                  // Rychle zapsat (poznámka, modlitba, nápad, záložka).
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: SizedBox(
+                      height: 62,
+                      child: _NavItem(
+                        icon: Icons.add_circle_outline,
+                        label: S.quickAddShort,
+                        selected: false,
+                        onTap: () => showQuickAdd(context),
+                      ),
+                    ),
                   ),
-                ),
+                  for (final (tab, icon, activeIcon, label) in _navItems)
+                    if (!hidden.contains('tab.${tab.name}'))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: SizedBox(
+                          height: 62,
+                          child: _NavItem(
+                            icon: tab == current ? activeIcon : icon,
+                            label: label,
+                            selected:
+                                tab == current || (split && tab == companion),
+                            onTap: () => onSelect(tab),
+                          ),
+                        ),
+                      ),
+                  const Spacer(),
+                  // V rozdělené obrazovce: co je vedle (velké, dobře trefitelné).
+                  if (split)
+                    SizedBox(
+                      height: 62,
+                      child: PopupMenuButton<Object>(
+                        tooltip: S.splitCompanion,
+                        padding: EdgeInsets.zero,
+                        onSelected: (v) =>
+                            v is AppTab ? onChooseCompanion(v) : onSaveLayout(),
+                        itemBuilder: (context) =>
+                            _companionMenu(context, companion),
+                        child: IgnorePointer(
+                          child: _NavItem(
+                            icon: Icons.swap_horiz,
+                            label: S.splitCompanionShort,
+                            selected: false,
+                            onTap: () {},
+                          ),
+                        ),
+                      ),
+                    ),
+                  SizedBox(
+                    height: 62,
+                    child: _NavItem(
+                      icon: split
+                          ? Icons.fullscreen
+                          : Icons.vertical_split_outlined,
+                      label: split ? S.splitOff : S.splitOn,
+                      selected: false,
+                      onTap: onToggleSplit,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          SizedBox(
-            height: 62,
-            child: _NavItem(
-              icon: split ? Icons.fullscreen : Icons.vertical_split_outlined,
-              label: split ? S.splitOff : S.splitOn,
-              selected: false,
-              onTap: onToggleSplit,
             ),
           ),
-        ],
+        ),
       ),
     );
   }

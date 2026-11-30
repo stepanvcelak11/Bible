@@ -216,6 +216,7 @@ class Prep {
     this.blocks = const [],
     this.preached = const [],
     this.series = '',
+    this.scratch = '',
   });
 
   /// Čas vytvoření v ms – zároveň jedinečný identifikátor.
@@ -237,6 +238,10 @@ class Prep {
   /// Série kázání, do které příprava patří (prázdné = žádná).
   final String series;
 
+  /// Zápisník: volné myšlenky k přípravě (přepisují se, pak se přenesou
+  /// do bloků).
+  final String scratch;
+
   /// První hlavní text.
   Passage? get passage => passages.firstOrNull;
 
@@ -248,6 +253,7 @@ class Prep {
     List<PrepBlock>? blocks,
     List<PrepPreached>? preached,
     String? series,
+    String? scratch,
   }) => Prep(
     id: id,
     title: title ?? this.title,
@@ -258,6 +264,7 @@ class Prep {
     blocks: blocks ?? this.blocks,
     preached: preached ?? this.preached,
     series: series ?? this.series,
+    scratch: scratch ?? this.scratch,
   );
 
   /// Počet slov (poznámky, body, otázky…) – pro odhad délky.
@@ -285,6 +292,7 @@ class Prep {
     'blocks': [for (final b in blocks) b.toJson()],
     if (preached.isNotEmpty) 'done': [for (final d in preached) d.toJson()],
     if (series.isNotEmpty) 'series': series,
+    if (scratch.isNotEmpty) 'scratch': scratch,
   };
 
   static Prep? fromJson(Object? json) {
@@ -321,6 +329,10 @@ class Prep {
       ]..sort((a, b) => a.date.compareTo(b.date)),
       series: switch (json['series']) {
         final String s => s.trim(),
+        _ => '',
+      },
+      scratch: switch (json['scratch']) {
+        final String s => s,
         _ => '',
       },
     );
@@ -830,6 +842,9 @@ class PrepController extends Notifier<List<Prep>> {
 
     return prep.copyWith(
       title: prep.title == committed.title ? latest.title : prep.title,
+      scratch: prep.scratch == committed.scratch
+          ? latest.scratch
+          : prep.scratch,
       blocks: [for (final b in prep.blocks) block(b)],
     );
   }
@@ -838,6 +853,12 @@ class PrepController extends Notifier<List<Prep>> {
   void setSeries(int prepId, String series) {
     final prep = byId(prepId);
     if (prep != null) update(prep.copyWith(series: series.trim()));
+  }
+
+  /// Zápisník přípravy při psaní.
+  void setScratch(int prepId, String text) {
+    final prep = byId(prepId);
+    if (prep != null) update(prep.copyWith(scratch: text), typing: true);
   }
 
   /// Název přípravy při psaní.
@@ -1012,6 +1033,7 @@ class PrepController extends Notifier<List<Prep>> {
         passages: prep.passages,
         blocks: prep.blocks,
         series: prep.series,
+        scratch: prep.scratch,
       );
     }
     _set([

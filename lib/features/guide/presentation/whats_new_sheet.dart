@@ -7,9 +7,19 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 34;
+const whatsNewVersion = 35;
 
 const _items = [
+  (
+    Icons.chrome_reader_mode_outlined,
+    'Kázání vedle sebe: náhled a zápisník',
+    'V přípravě (⋮) otevřete vedle Náhled – celé kázání přehledně ke '
+        'čtení a listování, mění se hned s úpravami – nebo Zápisník na volné '
+        'myšlenky; hotový odstavec přenesete do přípravy jako poznámku, bod, '
+        'otázku… Stejná příprava otevřená na obou polovinách se teď '
+        'upravuje společně. Karta Délka ukazuje počet slov a odhad času. '
+        'V Nastavení je Velikost aplikace (lupa 80–125 %).',
+  ),
   (
     Icons.dashboard_customize_outlined,
     'Rychlejší ovládání a přehled',

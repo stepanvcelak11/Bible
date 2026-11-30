@@ -451,7 +451,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     // Tablet / telefon na šířku: navigace v boční liště.
     if (isWide(context)) {
-      final hideRail = !split && tab == AppTab.bible && !controlsVisible;
+      // Na tabletu zůstává lišta vždy (je úzká a schovávání působilo jako
+      // chyba); schovává se jen na telefonu na šířku, kde je místa málo.
+      final hideRail =
+          !split &&
+          tab == AppTab.bible &&
+          !controlsVisible &&
+          isCompactHeight(context);
       return Scaffold(
         body: Row(
           children: [

@@ -336,6 +336,17 @@ void main() {
     expect(find.byType(ReaderScreen), findsOneWidget);
   });
 
+  appTest('tablet: boční lišta při čtení nezmizí', (tester) async {
+    await pumpApp(tester, openBible: false);
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    await tester.tap(find.text('Bible').first);
+    await settle(tester);
+    container.read(controlsVisibleProvider.notifier).hide();
+    await settle(tester);
+    expect(find.text('Zapsat'), findsOneWidget);
+  });
+
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {
     await pumpApp(tester, at: const VerseRef(1, 1, 1));
     expect(find.byType(IllustrationView), findsOneWidget);

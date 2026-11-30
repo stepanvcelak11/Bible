@@ -5,12 +5,15 @@ import '../providers.dart';
 
 /// Velikost celé aplikace (jako lupa v prohlížeči): 1 = běžná.
 class UiScale extends Notifier<double> {
-  static const options = [0.8, 0.9, 1.0, 1.1, 1.25];
+  static const min = 0.5;
+  static const max = 1.5;
 
   @override
   double build() => ref.read(appPreferencesProvider).uiScale;
 
   void set(double value) {
+    // Po desetinách (0,5–1,5).
+    value = (value.clamp(min, max) * 10).roundToDouble() / 10;
     state = value;
     ref.read(appPreferencesProvider).setUiScale(value);
   }

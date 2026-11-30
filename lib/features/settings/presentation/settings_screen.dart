@@ -71,17 +71,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const _Header(S.uiScale),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: PillSwitch<double>(
-                options: [
-                  for (final v in UiScale.options)
-                    PillOption(v, '${(v * 100).round()} %'),
-                ],
-                value: ref.watch(uiScaleProvider),
-                onChanged: (v) => ref.read(uiScaleProvider.notifier).set(v),
-              ),
-            ),
+            const _UiScaleSlider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
               child: Text(S.uiScaleHint, style: theme.textTheme.bodySmall),
@@ -726,6 +716,65 @@ class _FontPicker extends ConsumerWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Velikost celé aplikace 50–150 %. Projeví se po puštění posuvníku
+/// (jinak by se posuvník během tažení zvětšoval pod prstem).
+class _UiScaleSlider extends ConsumerStatefulWidget {
+  const _UiScaleSlider();
+
+  @override
+  ConsumerState<_UiScaleSlider> createState() => _UiScaleSliderState();
+}
+
+class _UiScaleSliderState extends ConsumerState<_UiScaleSlider> {
+  double? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final current = ref.watch(uiScaleProvider);
+    final value = _dragging ?? current;
+    void apply(double v) {
+      setState(() => _dragging = null);
+      ref.read(uiScaleProvider.notifier).set(v);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+      child: Row(
+        children: [
+          Icon(Icons.zoom_out, color: theme.colorScheme.onSurfaceVariant),
+          Expanded(
+            child: Slider(
+              value: value.clamp(UiScale.min, UiScale.max),
+              min: UiScale.min,
+              max: UiScale.max,
+              divisions: ((UiScale.max - UiScale.min) * 10).round(),
+              label: '${(value * 100).round()} %',
+              onChanged: (v) => setState(() => _dragging = v),
+              onChangeEnd: apply,
+            ),
+          ),
+          Icon(Icons.zoom_in, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 56,
+            child: Text(
+              '${(value * 100).round()} %',
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+          if (current != 1)
+            IconButton(
+              tooltip: S.uiScaleReset,
+              icon: const Icon(Icons.restart_alt),
+              onPressed: () => apply(1),
+            ),
         ],
       ),
     );

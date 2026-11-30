@@ -31,7 +31,12 @@ import 'package:bible_reader/features/translations/application/translation_contr
 
 import 'package:bible_reader/features/shell/quick_access.dart';
 import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
-    show PrepEditorScreen, PrepScratchScreen, PrepPreviewScreen;
+    show
+        PrepEditorScreen,
+        PrepScratchScreen,
+        PrepPreviewScreen,
+        PrepListScreen,
+        openPreps;
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
@@ -42,6 +47,8 @@ import 'package:bible_reader/domain/entities/content_entities.dart';
 import 'package:bible_reader/core/widgets/ui_zoom.dart';
 
 import 'package:bible_reader/features/search/presentation/search_screen.dart';
+
+import 'package:bible_reader/features/journal/presentation/journal_screen.dart';
 
 import '../helpers/test_databases.dart';
 
@@ -345,6 +352,27 @@ void main() {
     container.read(controlsVisibleProvider.notifier).hide();
     await settle(tester);
     expect(find.text('Zapsat'), findsOneWidget);
+  });
+
+  appTest('tablet: příprava se otevře vedle boční lišty', (tester) async {
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    await pumpApp(tester, openBible: false);
+    tester.view.physicalSize = const Size(2400, 1600);
+    await settle(tester);
+    container.read(shellTabProvider.notifier).select(AppTab.journal);
+    await settle(tester);
+    openPreps(tester.element(find.byType(JournalScreen)));
+    await settle(tester);
+    // Seznam příprav je vedle lišty – lišta zůstala.
+    expect(find.byType(PrepListScreen), findsOneWidget);
+    expect(find.text('Zapsat'), findsOneWidget);
+    // Jiná sekce v liště zavře otevřenou stránku.
+    await tester.tap(find.text('Studium').first);
+    await settle(tester);
+    await tester.tap(find.text('Deník').first);
+    await settle(tester);
+    expect(find.byType(PrepListScreen), findsNothing);
   });
 
   appTest('ilustrace v textu: zobrazení, zvětšení a vypnutí', (tester) async {

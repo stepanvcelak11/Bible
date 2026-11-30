@@ -96,7 +96,7 @@ class AppPreferences {
   bool get splitView => _prefs.getBool(_splitView) ?? false;
   Future<void> setSplitView(bool value) => _prefs.setBool(_splitView, value);
 
-  /// Velikost celé aplikace (lupa, 0,8–1,25).
+  /// Velikost celé aplikace (lupa, 0,5–1,5).
   double get uiScale => _prefs.getDouble('ui.scale') ?? 1;
   Future<void> setUiScale(double value) => _prefs.setDouble('ui.scale', value);
 

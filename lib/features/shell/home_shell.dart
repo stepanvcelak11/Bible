@@ -134,6 +134,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// Navigace druhého panelu rozdělené obrazovky (stránky ze Studia se
   /// otevírají v něm, Bible zůstává vedle).
   final _paneNavigator = GlobalKey<NavigatorState>();
+
+  /// Na tabletu bez rozdělení: stránky (příprava, Studium…) se otevírají
+  /// v obsahové části vedle boční lišty, ne přes celou obrazovku.
+  final _mainNavigator = GlobalKey<NavigatorState>();
   late double _ratio = ref.read(appPreferencesProvider).splitRatio;
 
   /// Panely rozdělené obrazovky prohozené (dvojklikem na předěl).
@@ -194,6 +198,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void _applyWorkspace(Workspace w) {
     final prefs = ref.read(appPreferencesProvider);
     _paneNavigator.currentState?.popUntil((r) => r.isFirst);
+    _mainNavigator.currentState?.popUntil((r) => r.isFirst);
     Navigator.of(context).popUntil((r) => r.isFirst);
     ref.read(splitViewProvider.notifier).set(w.split);
     setState(() {
@@ -217,7 +222,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       if (!mounted) return;
       final navigator = w.split
           ? _paneNavigator.currentState
-          : Navigator.of(context);
+          : (_mainNavigator.currentState ?? Navigator.of(context));
       navigator?.push(
         MaterialPageRoute<void>(
           builder: (_) => PrepEditorScreen(prepId: prepId),
@@ -252,12 +257,42 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         return;
       }
       _paneNavigator.currentState?.popUntil((r) => r.isFirst);
+    } else {
+      // Jiná sekce = zavřít stránky otevřené v obsahu (tablet).
+      _mainNavigator.currentState?.popUntil((r) => r.isFirst);
     }
     if (t == AppTab.bible) {
       ref.read(controlsVisibleProvider.notifier).show();
     }
     ref.read(shellTabProvider.notifier).select(t);
   }
+
+  /// Všechny sekce v navigaci obsahové části (tablet bez rozdělení).
+  Widget _mainContent() => NavigatorPopHandler(
+    onPopWithResult: (_) => _mainNavigator.currentState?.maybePop(),
+    child: HeroControllerScope.none(
+      child: Navigator(
+        key: _mainNavigator,
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Consumer(
+            builder: (context, ref, _) {
+              final tab = ref.watch(shellTabProvider);
+              return Stack(
+                children: [
+                  for (final t in AppTab.values)
+                    if (_visited.contains(t))
+                      Offstage(
+                        offstage: t != tab,
+                        child: TickerMode(enabled: t == tab, child: _page(t)),
+                      ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// Stránky sekcí kromě Bible (druhý panel rozdělené obrazovky).
   Widget _panePages() => Consumer(
@@ -495,7 +530,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                           companion: companion,
                         ),
                       )
-                    : pages,
+                    : _mainContent(),
               ),
             ),
           ],

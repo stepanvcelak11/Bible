@@ -74,6 +74,15 @@ Future<String> _exportText(WidgetRef ref, Prep prep) async {
       ].join(' · '),
     )
     ..writeln();
+  if (prep.idea.trim().isNotEmpty) {
+    out.writeln('${S.prepIdeaMain}: ${prep.idea.trim()}');
+  }
+  if (prep.aim.trim().isNotEmpty) {
+    out.writeln('${S.prepIdeaAim}: ${prep.aim.trim()}');
+  }
+  if (prep.idea.trim().isNotEmpty || prep.aim.trim().isNotEmpty) {
+    out.writeln();
+  }
   for (final b in prep.blocks) {
     switch (b.kind) {
       case PrepBlockKind.heading:
@@ -114,6 +123,16 @@ Future<String> exportPrepHtml(WidgetRef ref, Prep prep) async {
     if (prep.date case final d?) _date(d),
   ].join(' · ');
   final body = StringBuffer();
+  for (final (label, text) in [
+    (S.prepIdeaMain, prep.idea),
+    (S.prepIdeaAim, prep.aim),
+  ]) {
+    if (text.trim().isNotEmpty) {
+      body.writeln(
+        '<p class="idea"><b>${_esc(label)}:</b> ${_esc(text.trim())}</p>',
+      );
+    }
+  }
   var open = false;
   for (final b in prep.blocks) {
     if (b.text.trim().isEmpty && b.passage == null && b.body.isEmpty) {
@@ -171,6 +190,7 @@ blockquote{margin:6px 0;padding:8px 14px;background:#f5ecda;border-left:4px soli
 .tr{font-family:system-ui,sans-serif;font-size:11px;color:#9a7232}
 .comment{font-style:italic;color:#5b4f40;margin:4px 0}
 .tag b{font-family:system-ui,sans-serif;font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.idea{background:#f5ecda;border-radius:6px;padding:8px 12px;margin:6px 0}
 .q b{color:#3f7cac}.i b{color:#b0603a}.n b{color:#6b7a3a}
 footer{margin-top:40px;color:#a99a80;font-family:system-ui,sans-serif;font-size:12px}
 @media print{body{margin:0;background:#fff}blockquote{background:#f7f2e8}}

@@ -702,6 +702,54 @@ abstract final class S {
   static const prepDragHint = 'Pusťte na místo v přípravě';
   static const prepTextAll = 'Celý text';
   static const prepPreview = 'Náhled přípravy';
+  static const prepIdeaMain = 'Hlavní myšlenka';
+  static const prepIdeaMainHint = 'O čem to kázání je – jednou větou?';
+  static const prepIdeaAim = 'Co si odnést';
+  static const prepIdeaAimHint = 'Co si mají lidé odnést nebo udělat?';
+  static const prepIdeaShow = 'Ukazovat hlavní myšlenku';
+  static const prepIdeaHidden =
+      'Hlavní myšlenka je skrytá. Zapnout ji jde v nabídce ⋯.';
+  static const prepOutlineTitle = 'Osnova';
+  static const prepOutlineIntroLabel = 'Před prvním bodem';
+  static const prepOutlineSide = 'Osnova po straně';
+  static const prepOutlineEmpty =
+      'Zatím žádné body. Přidejte bod tlačítkem + nebo napište /bod.';
+  static const prepFoldAll = 'Sbalit vše';
+  static const prepUnfoldAll = 'Rozbalit vše';
+  static const prepFold = 'Sbalit bod';
+  static const prepUnfold = 'Rozbalit bod';
+  static String prepFoldedCount(int n) => n == 1
+      ? '1 blok skrytý'
+      : (n < 5 ? '$n bloky skryté' : '$n bloků skrytých');
+  static const prepUndo = 'Zpět';
+  static const prepRedo = 'Znovu';
+  static const prepAdd = 'Přidat';
+  static const prepAddToPoint = 'Přidat do bodu';
+  static const prepFocusMode = 'Režim psaní';
+  static const prepFocusPrev = 'Předchozí bod';
+  static const prepFocusNext = 'Další bod';
+  static const prepOnStage = 'Při kázání';
+  static const prepJoinMenu = 'Spojit s předchozím (jedna obrazovka)';
+  static const prepVersions = 'Historie verzí';
+  static const prepVersionsIntro =
+      'Aplikace sama ukládá stav přípravy jednou denně (před první změnou '
+      'toho dne) a před kázáním. Starší verzi si můžete prohlédnout '
+      'a obnovit – současný stav se přitom také uloží.';
+  static const prepVersionsEmpty = 'Zatím žádná uložená verze.';
+  static const prepVersionSave = 'Uložit verzi teď';
+  static const prepVersionSaved = 'Verze uložena';
+  static const prepVersionRestore = 'Obnovit tuto verzi';
+  static const prepVersionRestored = 'Verze obnovena';
+  static const prepVersionRestoreAsk =
+      'Obnovit tuto verzi? Současný stav se uloží do historie a jde vrátit.';
+  static String prepVersionWords(int words, int points) =>
+      '$words slov · $points ${points == 1 ? 'bod' : (points > 1 && points < 5 ? 'body' : 'bodů')}';
+  static const prepSlashHint = 'Enter = vložit';
+  static String prepSlashVerse(String label) => 'Vložit verš $label';
+  static const prepSlashHelp =
+      'Tip: na nový řádek napište /J 3,16 a Enter – vloží se verš. '
+      'Také /bod, /otázka, /poznámka, /ilustrace, /nápad.';
+  static const prepMenuBoard = 'Mapa osnovy (karty)';
   static const prepPreviewBeside = 'Náhled vedle (listovat)';
   static const prepScratch = 'Zápisník';
   static const prepScratchBeside = 'Zápisník vedle';
@@ -808,6 +856,8 @@ abstract final class S {
     ('Ctrl + N', 'Nová příprava'),
     ('Ctrl + 1 až 5', 'Dnes, Bible, Studium, Hledat, Deník'),
     ('Ctrl + \\', 'Rozdělit obrazovku / zrušit rozdělení'),
+    ('Ctrl + Z / Ctrl + Y', 'Zpět / Znovu v přípravě'),
+    ('/J 3,16 + Enter', 'V přípravě vloží verš (také /bod, /otázka…)'),
     ('← →', 'Předchozí / další kapitola (v Bibli)'),
     ('Ctrl + /', 'Tento přehled'),
   ];

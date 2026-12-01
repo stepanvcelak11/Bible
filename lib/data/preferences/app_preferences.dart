@@ -105,6 +105,26 @@ class AppPreferences {
   Future<void> setPrepWordsPerMinute(int value) =>
       _prefs.setInt('prep.wpm', value);
 
+  /// Ukazovat v přípravě pole „Hlavní myšlenka“.
+  bool get prepShowIdea => _prefs.getBool('prep.showIdea') ?? true;
+  Future<void> setPrepShowIdea(bool value) =>
+      _prefs.setBool('prep.showIdea', value);
+
+  /// Osnova přípravy po straně (na širokém displeji).
+  bool get prepSideOutline => _prefs.getBool('prep.sideOutline') ?? true;
+  Future<void> setPrepSideOutline(bool value) =>
+      _prefs.setBool('prep.sideOutline', value);
+
+  /// Sbalené body osnovy (JSON: id přípravy → id bodů).
+  String? get prepFolded => _prefs.getString('prep.folded');
+  Future<void> setPrepFolded(String value) =>
+      _prefs.setString('prep.folded', value);
+
+  /// Uložené verze příprav (JSON: id přípravy → seznam verzí).
+  String? get prepVersions => _prefs.getString('prep.versions');
+  Future<void> setPrepVersions(String value) =>
+      _prefs.setString('prep.versions', value);
+
   /// Skryté části aplikace (viz `UiPart`).
   List<String> get hiddenParts => _prefs.getStringList('ui.hidden') ?? const [];
   Future<void> setHiddenParts(List<String> value) =>

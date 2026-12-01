@@ -7,9 +7,19 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 35;
+const whatsNewVersion = 36;
 
 const _items = [
+  (
+    Icons.toc,
+    'Přehlednější příprava',
+    'Osnova se všemi body (na tabletu po straně, jinak ikonou nahoře) – '
+        'klepnutím skočíte na bod. Body jde sbalit šipkou a vidět jen '
+        'kostru. Nahoře je Hlavní myšlenka (jde vypnout v ⋯). Karty bloků '
+        'mají jen ⋯ a úchyt, bloky přidáte jedním tlačítkem + Přidat. '
+        'Zpět / Znovu (Ctrl+Z), Historie verzí, Režim psaní pro jeden bod '
+        'a rychlé vkládání: napište /J 3,16 a Enter.',
+  ),
   (
     Icons.chrome_reader_mode_outlined,
     'Kázání vedle sebe: náhled a zápisník',
@@ -18,7 +28,7 @@ const _items = [
         'myšlenky; hotový odstavec přenesete do přípravy jako poznámku, bod, '
         'otázku… Stejná příprava otevřená na obou polovinách se teď '
         'upravuje společně. Karta Délka ukazuje počet slov a odhad času. '
-        'V Nastavení je Velikost aplikace (lupa 80–125 %).',
+        'V Nastavení je Velikost aplikace (lupa 50–150 %).',
   ),
   (
     Icons.dashboard_customize_outlined,

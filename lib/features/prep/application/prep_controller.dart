@@ -217,6 +217,8 @@ class Prep {
     this.preached = const [],
     this.series = '',
     this.scratch = '',
+    this.idea = '',
+    this.aim = '',
   });
 
   /// Čas vytvoření v ms – zároveň jedinečný identifikátor.
@@ -242,6 +244,12 @@ class Prep {
   /// do bloků).
   final String scratch;
 
+  /// Hlavní myšlenka jednou větou.
+  final String idea;
+
+  /// Co si mají posluchači odnést / udělat.
+  final String aim;
+
   /// První hlavní text.
   Passage? get passage => passages.firstOrNull;
 
@@ -254,6 +262,8 @@ class Prep {
     List<PrepPreached>? preached,
     String? series,
     String? scratch,
+    String? idea,
+    String? aim,
   }) => Prep(
     id: id,
     title: title ?? this.title,
@@ -265,6 +275,8 @@ class Prep {
     preached: preached ?? this.preached,
     series: series ?? this.series,
     scratch: scratch ?? this.scratch,
+    idea: idea ?? this.idea,
+    aim: aim ?? this.aim,
   );
 
   /// Počet slov (poznámky, body, otázky…) – pro odhad délky.
@@ -293,6 +305,8 @@ class Prep {
     if (preached.isNotEmpty) 'done': [for (final d in preached) d.toJson()],
     if (series.isNotEmpty) 'series': series,
     if (scratch.isNotEmpty) 'scratch': scratch,
+    if (idea.isNotEmpty) 'idea': idea,
+    if (aim.isNotEmpty) 'aim': aim,
   };
 
   static Prep? fromJson(Object? json) {
@@ -332,6 +346,14 @@ class Prep {
         _ => '',
       },
       scratch: switch (json['scratch']) {
+        final String s => s,
+        _ => '',
+      },
+      idea: switch (json['idea']) {
+        final String s => s,
+        _ => '',
+      },
+      aim: switch (json['aim']) {
         final String s => s,
         _ => '',
       },
@@ -807,10 +829,20 @@ class PrepController extends Notifier<List<Prep>> {
     return prep;
   }
 
-  void update(Prep prep, {bool debounce = false, bool typing = false}) {
+  void update(
+    Prep prep, {
+    bool debounce = false,
+    bool typing = false,
+    bool record = true,
+    bool? burst,
+  }) {
     // Úprava sestavená ze starší verze (widget ještě nedostal rozepsaný
     // text) nesmí rozepsaný text přepsat.
     if (!typing && _pending != null) prep = _rebase(prep);
+    if (byId(prep.id) case final old?) {
+      if (record) _remember(old, burst: burst ?? typing);
+      _autoVersion(old);
+    }
     _set(
       [
         prep,
@@ -820,6 +852,153 @@ class PrepController extends Notifier<List<Prep>> {
       debounce: debounce,
       typing: typing,
     );
+  }
+
+  // --- Zpět / Znovu -----------------------------------------------------------
+
+  final _history = <int, _PrepHistory>{};
+
+  /// Mění se, když přibude nebo ubude krok Zpět / Znovu.
+  final historyChanges = ValueNotifier<int>(0);
+
+  /// Uloží stav před změnou pro Zpět. Souvislé psaní (a drobné posuny)
+  /// tvoří jeden krok.
+  void _remember(Prep old, {required bool burst}) {
+    final h = _history.putIfAbsent(old.id, _PrepHistory.new);
+    final now = DateTime.now();
+    final last = h.lastBurst;
+    h.lastBurst = burst ? now : null;
+    if (burst &&
+        last != null &&
+        now.difference(last) < const Duration(milliseconds: 1500)) {
+      return;
+    }
+    h.undo.add(old);
+    if (h.undo.length > 100) h.undo.removeAt(0);
+    h.redo.clear();
+    historyChanges.value++;
+  }
+
+  bool canUndo(int prepId) => _history[prepId]?.undo.isNotEmpty ?? false;
+  bool canRedo(int prepId) => _history[prepId]?.redo.isNotEmpty ?? false;
+
+  /// Vrátí poslední změnu přípravy.
+  bool undo(int prepId) => _step(prepId, redo: false);
+
+  /// Znovu provede vrácenou změnu.
+  bool redo(int prepId) => _step(prepId, redo: true);
+
+  bool _step(int prepId, {required bool redo}) {
+    _flush();
+    final h = _history[prepId];
+    final from = redo ? h?.redo : h?.undo;
+    final current = byId(prepId);
+    if (h == null || from == null || from.isEmpty || current == null) {
+      return false;
+    }
+    (redo ? h.undo : h.redo).add(current);
+    h.lastBurst = null;
+    final target = from.removeLast().copyWith();
+    _set([for (final p in _list) p.id == prepId ? target : p]);
+    historyChanges.value++;
+    return true;
+  }
+
+  // --- Verze ------------------------------------------------------------------
+
+  /// Uložené verze příprav (id přípravy → od nejstarší).
+  late final Map<int, List<PrepVersion>> _versions = _loadVersions();
+
+  Map<int, List<PrepVersion>> _loadVersions() {
+    final raw = ref.read(appPreferencesProvider).prepVersions;
+    final out = <int, List<PrepVersion>>{};
+    if (raw == null) return out;
+    try {
+      final json = jsonDecode(raw);
+      if (json is! Map) return out;
+      for (final MapEntry(:key, :value) in json.entries) {
+        final id = int.tryParse('$key');
+        if (id == null || value is! List) continue;
+        out[id] = [for (final v in value) ?PrepVersion.fromJson(v)];
+      }
+    } on FormatException {
+      // Poškozené verze se zahodí.
+    }
+    return out;
+  }
+
+  void _saveVersions() => ref
+      .read(appPreferencesProvider)
+      .setPrepVersions(
+        jsonEncode({
+          for (final MapEntry(:key, :value) in _versions.entries)
+            if (value.isNotEmpty) '$key': [for (final v in value) v.toJson()],
+        }),
+      );
+
+  /// Uložené verze přípravy, od nejnovější.
+  List<PrepVersion> versions(int prepId) =>
+      (_versions[prepId] ?? const <PrepVersion>[]).reversed.toList();
+
+  static const maxVersions = 30;
+
+  /// Uloží verzi přípravy (ručně, před kázáním, před obnovením…).
+  void saveVersion(int prepId, PrepVersionKind kind) {
+    _flush();
+    final prep = byId(prepId);
+    if (prep != null) _addVersion(prep, kind);
+  }
+
+  void _addVersion(Prep prep, PrepVersionKind kind) {
+    final list = _versions.putIfAbsent(prep.id, () => []);
+    final json = jsonEncode(prep.toJson()..remove('updated'));
+    if (list.isNotEmpty &&
+        jsonEncode(list.last.prep.toJson()..remove('updated')) == json) {
+      // Nic se nezměnilo – jen přejmenovat na důležitější druh.
+      if (kind != PrepVersionKind.auto) {
+        list.last = PrepVersion(DateTime.now(), kind, list.last.prep);
+        _saveVersions();
+      }
+      return;
+    }
+    list.add(PrepVersion(DateTime.now(), kind, prep));
+    if (list.length > maxVersions) list.removeAt(0);
+    _saveVersions();
+  }
+
+  /// Jednou denně se uloží stav přípravy před první změnou toho dne.
+  void _autoVersion(Prep old) {
+    final last = _versions[old.id]?.lastOrNull?.time;
+    final now = DateTime.now();
+    if (last != null &&
+        last.year == now.year &&
+        last.month == now.month &&
+        last.day == now.day) {
+      return;
+    }
+    if (old.blocks.every((b) => b.text.isEmpty && b.body.isEmpty) &&
+        old.title.isEmpty) {
+      return;
+    }
+    _addVersion(old, PrepVersionKind.auto);
+  }
+
+  /// Vrátí přípravu do uložené verze (současný stav se uloží jako verze
+  /// a jde vrátit i tlačítkem Zpět).
+  void restoreVersion(PrepVersion version) {
+    // Rozepsaný text se nejdřív uloží, jinak by ho obnovení převzalo.
+    _flush();
+    final current = byId(version.prep.id);
+    if (current == null) return;
+    _addVersion(current, PrepVersionKind.beforeRestore);
+    update(
+      version.prep.copyWith(preached: current.preached, series: current.series),
+    );
+  }
+
+  void deleteVersion(PrepVersion version) {
+    _versions[version.prep.id]?.remove(version);
+    _saveVersions();
   }
 
   /// Doplní do [prep] rozepsaný text (z [_pending]), který [prep] nemění.
@@ -845,6 +1024,8 @@ class PrepController extends Notifier<List<Prep>> {
       scratch: prep.scratch == committed.scratch
           ? latest.scratch
           : prep.scratch,
+      idea: prep.idea == committed.idea ? latest.idea : prep.idea,
+      aim: prep.aim == committed.aim ? latest.aim : prep.aim,
       blocks: [for (final b in prep.blocks) block(b)],
     );
   }
@@ -861,16 +1042,28 @@ class PrepController extends Notifier<List<Prep>> {
     if (prep != null) update(prep.copyWith(scratch: text), typing: true);
   }
 
+  /// Hlavní myšlenka a cíl při psaní.
+  void setIdea(int prepId, {String? idea, String? aim}) {
+    final prep = byId(prepId);
+    if (prep != null) {
+      update(prep.copyWith(idea: idea, aim: aim), typing: true);
+    }
+  }
+
   /// Název přípravy při psaní.
   void setTitle(int prepId, String title) {
     final prep = byId(prepId);
     if (prep != null) update(prep.copyWith(title: title), typing: true);
   }
 
-  void remove(int id) => _set([
-    for (final p in _list)
-      if (p.id != id) p,
-  ]);
+  void remove(int id) {
+    _set([
+      for (final p in _list)
+        if (p.id != id) p,
+    ]);
+    _history.remove(id);
+    if (_versions.remove(id) != null) _saveVersions();
+  }
 
   /// Přidá blok na konec, za blok [after], před blok [before], nebo na
   /// konec bodu osnovy [section] (před další bod).
@@ -937,6 +1130,7 @@ class PrepController extends Notifier<List<Prep>> {
         blocks: [for (final b in prep.blocks) changedById[b.id] ?? b],
       ),
       debounce: true,
+      burst: true,
     );
   }
 
@@ -1034,6 +1228,8 @@ class PrepController extends Notifier<List<Prep>> {
         blocks: prep.blocks,
         series: prep.series,
         scratch: prep.scratch,
+        idea: prep.idea,
+        aim: prep.aim,
       );
     }
     _set([
@@ -1065,6 +1261,52 @@ class PrepController extends Notifier<List<Prep>> {
       _set(list..sort((a, b) => b.updated.compareTo(a.updated)));
     }
     return added;
+  }
+}
+
+class _PrepHistory {
+  final undo = <Prep>[];
+  final redo = <Prep>[];
+
+  /// Kdy naposledy přibyla změna psaním (pro spojení do jednoho kroku).
+  DateTime? lastBurst;
+}
+
+/// Proč byla verze uložena.
+enum PrepVersionKind {
+  auto('Automaticky'),
+  manual('Uloženo ručně'),
+  beforePreaching('Před kázáním'),
+  beforeRestore('Před obnovením starší verze');
+
+  const PrepVersionKind(this.label);
+  final String label;
+}
+
+/// Uložená verze přípravy.
+@immutable
+class PrepVersion {
+  const PrepVersion(this.time, this.kind, this.prep);
+
+  final DateTime time;
+  final PrepVersionKind kind;
+  final Prep prep;
+
+  Map<String, Object?> toJson() => {
+    't': time.millisecondsSinceEpoch,
+    'k': kind.name,
+    'p': prep.toJson(),
+  };
+
+  static PrepVersion? fromJson(Object? json) {
+    if (json is! Map || json['t'] is! int) return null;
+    final prep = Prep.fromJson(json['p']);
+    if (prep == null) return null;
+    return PrepVersion(
+      DateTime.fromMillisecondsSinceEpoch(json['t'] as int),
+      PrepVersionKind.values.asNameMap()[json['k']] ?? PrepVersionKind.auto,
+      prep,
+    );
   }
 }
 

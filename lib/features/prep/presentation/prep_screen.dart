@@ -32,6 +32,7 @@ import '../../translations/presentation/library_screen.dart';
 import '../application/prep_controller.dart';
 import '../../search/presentation/thought_results.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../data/preferences/app_preferences.dart';
 import '../../../core/widgets/pill_switch.dart';
 import 'passage_picker.dart';
 import 'prep_drag.dart';
@@ -42,6 +43,7 @@ part 'prep_length.dart';
 part 'prep_present.dart';
 part 'prep_series.dart';
 part 'prep_side.dart';
+part 'prep_tools.dart';
 
 void openPreps(BuildContext context) =>
     Navigator.of(context)
@@ -569,6 +571,11 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
   /// Blok, do kterého se má po vytvoření přesunout kurzor.
   int? _focusNew;
 
+  final _scroll = ScrollController();
+
+  /// Klíče bloků – pro skok z osnovy.
+  final _keys = <int, GlobalKey>{};
+
   int get prepId => widget.prepId;
 
   /// Kvůli odhlášení v dispose (ref tam už číst nejde).
@@ -588,6 +595,7 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
   @override
   void dispose() {
     _active.dispose();
+    _scroll.dispose();
     Future.microtask(() {
       _dropTargets.close();
       _activePrep.clear(prepId);
@@ -608,6 +616,73 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
           after: after,
           before: before,
         );
+  }
+
+  /// Skok na blok (z osnovy). Blok mimo obrazovku ještě nemusí být
+  /// sestavený – posunout odhadem a pak přesně.
+  Future<void> _jumpTo(int blockId) async {
+    final prep = ref.read(prepProvider.notifier).byId(prepId);
+    if (prep == null) return;
+    final visible = _visibleBlocks(
+      prep.blocks,
+      ref.read(prepFoldsProvider)[prepId] ?? const {},
+    );
+    final index = visible.indexWhere((b) => b.id == blockId);
+    if (index < 0) return;
+    _active.value = blockId;
+    for (var i = 0; i < 6 && mounted; i++) {
+      final ctx = _keys[blockId]?.currentContext;
+      if (ctx != null && ctx.mounted) {
+        await Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 250),
+          alignment: 0.05,
+        );
+        return;
+      }
+      if (!_scroll.hasClients) return;
+      final pos = _scroll.position;
+      pos.jumpTo(
+        (pos.maxScrollExtent * (index + 0.5) / visible.length).clamp(
+          0,
+          pos.maxScrollExtent,
+        ),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
+  /// Přesun tažením v seznamu, kde nemusí být vidět vše (sbalené body):
+  /// sbalený bod se přesouvá i s obsahem.
+  void _reorder(List<PrepBlock> visible, Set<int> folded, int from, int to) {
+    final controller = ref.read(prepProvider.notifier);
+    final moved = visible[from];
+    final rest = [...visible]..removeAt(from);
+    final before = to < rest.length ? rest[to] : null;
+    if (moved.kind == PrepBlockKind.heading && folded.contains(moved.id)) {
+      final next = rest
+          .skip(to)
+          .where((b) => b.kind == PrepBlockKind.heading)
+          .firstOrNull;
+      controller.moveSection(prepId, moved.id, before: next?.id);
+      return;
+    }
+    final above = to > 0 ? rest[to - 1] : null;
+    if (before != null) {
+      controller.moveBlockTo(prepId, moved.id, before: before.id);
+    } else {
+      final all = controller.byId(prepId)?.blocks ?? const <PrepBlock>[];
+      final last = all
+          .where((b) => b.kind == PrepBlockKind.heading && b.id != moved.id)
+          .lastOrNull;
+      controller.moveBlockTo(prepId, moved.id, section: last?.id);
+    }
+    // Puštěno pod sbalený bod: rozbalit, ať blok nezmizí.
+    if (above != null &&
+        above.kind == PrepBlockKind.heading &&
+        folded.contains(above.id)) {
+      ref.read(prepFoldsProvider.notifier).unfold(prepId, above.id);
+    }
   }
 
   void _add(PrepBlockKind k, {int? section}) {
@@ -642,186 +717,275 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
     if (prep == null) {
       return Scaffold(appBar: AppBar());
     }
-    final controller = ref.read(prepProvider.notifier);
     final focusNew = _focusNew;
     _focusNew = null;
-    return ReadableWidth(
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(prep.kind.label),
-          actions: [
-            PinButton(pinKey: prepPinKey(prepId)),
-            IconButton(
-              tooltip: S.prepBoard,
-              icon: const Icon(Icons.view_week_outlined),
-              onPressed: () => openPrepBoard(context, prepId),
+    final folded = ref.watch(prepFoldsProvider)[prepId] ?? const <int>{};
+    final visible = _visibleBlocks(prep.blocks, folded);
+    final hasFolded = folded.isNotEmpty;
+    final headingIds = [
+      for (final b in prep.blocks)
+        if (b.kind == PrepBlockKind.heading) b.id,
+    ];
+    final showIdea = ref.watch(prepShowIdeaProvider);
+    final list = ReorderableListView.builder(
+      scrollController: _scroll,
+      buildDefaultDragHandles: false,
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+      header: _PrepHeader(prep: prep, showIdea: showIdea),
+      footer: PrepDropEnd(onDrop: _drop),
+      itemCount: visible.length,
+      onReorderItem: (a, b) => _reorder(visible, folded, a, b),
+      itemBuilder: (context, i) {
+        final b = visible[i];
+        final hidden = b.kind == PrepBlockKind.heading && folded.contains(b.id)
+            ? _sectionBlocks(prep.blocks, b.id).length - 1
+            : null;
+        return PrepDropSlot(
+          key: ValueKey(b.id),
+          onDrop: (item, {required after}) =>
+              after ? _drop(item, after: b.id) : _drop(item, before: b.id),
+          child: KeyedSubtree(
+            key: _keys.putIfAbsent(b.id, GlobalKey.new),
+            child: _BlockCard(
+              prepId: prepId,
+              block: b,
+              index: i,
+              inSection:
+                  b.kind != PrepBlockKind.heading &&
+                  visible.take(i).any((x) => x.kind == PrepBlockKind.heading),
+              autofocus: b.id == focusNew,
+              active: _active,
+              onAdd: (k) => _add(k, section: b.id),
+              folded: hidden,
             ),
+          ),
+        );
+      },
+    );
+    return LayoutBuilder(
+      builder: (context, c) => _build(
+        context,
+        prep,
+        list: list,
+        wide: c.maxWidth >= 900,
+        hasFolded: hasFolded,
+        headingIds: headingIds,
+      ),
+    );
+  }
+
+  Widget _build(
+    BuildContext context,
+    Prep prep, {
+    required Widget list,
+    required bool wide,
+    required bool hasFolded,
+    required List<int> headingIds,
+  }) {
+    final controller = ref.read(prepProvider.notifier);
+    final sideOutline = wide && ref.watch(prepSideOutlineProvider);
+    void outline() => _showOutlineSheet(context, prepId, _active, _jumpTo);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(prep.kind.label),
+        actions: [
+          _UndoRedo(prepId: prepId),
+          if (!sideOutline)
             IconButton(
-              tooltip: S.prepHelper,
-              icon: const Icon(Icons.tips_and_updates_outlined),
-              onPressed: () => showPrepHelper(context, prepId),
+              tooltip: S.prepOutlineTitle,
+              icon: const Icon(Icons.toc),
+              onPressed: wide
+                  ? () => ref.read(prepSideOutlineProvider.notifier).set(true)
+                  : outline,
             ),
-            IconButton(
-              tooltip: S.prepPresent,
-              icon: const Icon(Icons.slideshow_outlined),
-              onPressed: () async {
-                final length = await Navigator.of(context, rootNavigator: true)
-                    .push<Object?>(
-                      MaterialPageRoute(
-                        builder: (_) => PrepPresentScreen(prepId: prepId),
-                      ),
-                    );
-                // Po skutečném kázání (ne jen nahlédnutí) nabídnout zápis.
-                if (length is Duration &&
-                    length >= const Duration(minutes: 5) &&
-                    context.mounted) {
-                  await askPreached(context, ref, prepId, afterPreaching: true);
-                }
-              },
-            ),
-            PopupMenuButton<String>(
-              onSelected: (v) async {
-                switch (v) {
-                  case 'rehearse':
-                    await Navigator.of(context, rootNavigator: true).push(
-                      MaterialPageRoute<Object?>(
-                        builder: (_) =>
-                            PrepPresentScreen(prepId: prepId, rehearsal: true),
-                      ),
-                    );
-                  case 'preview':
-                    openPrepPreviewBeside(context, ref, prepId);
-                  case 'scratch':
-                    openPrepScratchBeside(context, ref, prepId);
-                  case 'layout':
-                    await saveCurrentWorkspace(context, ref);
-                  case 'export':
-                    await showPrepExport(context, ref, prep);
-                  case 'device':
-                    await sendPrepToDevice(context, prep);
-                  case 'delete':
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (c) => AlertDialog(
-                        title: const Text(S.prepDeleteTitle),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(c).pop(false),
-                            child: const Text(S.cancel),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.of(c).pop(true),
-                            child: const Text(S.delete),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (ok == true && context.mounted) {
-                      Navigator.of(context).pop();
-                      controller.remove(prepId);
-                    }
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'rehearse',
-                  child: ListTile(
-                    leading: Icon(Icons.design_services_outlined),
-                    title: Text(S.prepRehearsalMenu),
-                    contentPadding: EdgeInsets.zero,
+          IconButton(
+            tooltip: S.prepHelper,
+            icon: const Icon(Icons.tips_and_updates_outlined),
+            onPressed: () => showPrepHelper(context, prepId),
+          ),
+          IconButton(
+            tooltip: S.prepPresent,
+            icon: const Icon(Icons.slideshow_outlined),
+            onPressed: () async {
+              controller.saveVersion(prepId, PrepVersionKind.beforePreaching);
+              final length = await Navigator.of(context, rootNavigator: true)
+                  .push<Object?>(
+                    MaterialPageRoute(
+                      builder: (_) => PrepPresentScreen(prepId: prepId),
+                    ),
+                  );
+              // Po skutečném kázání (ne jen nahlédnutí) nabídnout zápis.
+              if (length is Duration &&
+                  length >= const Duration(minutes: 5) &&
+                  context.mounted) {
+                await askPreached(context, ref, prepId, afterPreaching: true);
+              }
+            },
+          ),
+          _EditorMenu(
+            prep: prep,
+            hasFolded: hasFolded,
+            canFold: headingIds.isNotEmpty,
+            onFoldAll: () => ref
+                .read(prepFoldsProvider.notifier)
+                .setAll(prepId, hasFolded ? {} : headingIds.toSet()),
+          ),
+        ],
+      ),
+      floatingActionButton: _AddFab(onAdd: _add),
+      body: sideOutline
+          ? Row(
+              children: [
+                SizedBox(
+                  width: 270,
+                  child: _OutlineList(
+                    prepId: prepId,
+                    active: _active,
+                    onJump: _jumpTo,
+                    onClose: () =>
+                        ref.read(prepSideOutlineProvider.notifier).set(false),
                   ),
                 ),
-                PopupMenuItem(
-                  value: 'preview',
-                  child: ListTile(
-                    leading: Icon(Icons.chrome_reader_mode_outlined),
-                    title: Text(S.prepPreviewBeside),
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                VerticalDivider(
+                  width: 1,
+                  color: AppPalette.of(context).cardBorder,
                 ),
-                PopupMenuItem(
-                  value: 'scratch',
-                  child: ListTile(
-                    leading: Icon(Icons.edit_note),
-                    title: Text(S.prepScratchBeside),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'layout',
-                  child: ListTile(
-                    leading: Icon(Icons.bookmark_add_outlined),
-                    title: Text(S.workspaceSave),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'export',
-                  child: ListTile(
-                    leading: Icon(Icons.ios_share),
-                    title: Text(S.prepExportTitle),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'device',
-                  child: ListTile(
-                    leading: Icon(Icons.devices_outlined),
-                    title: Text(S.prepSendDevice),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: ListTile(
-                    leading: Icon(Icons.delete_outline),
-                    title: Text(S.delete),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
+                Expanded(child: ReadableWidth(child: list)),
               ],
-            ),
-          ],
-        ),
-        bottomNavigationBar: _AddBar(onAdd: _add),
-        body: ReorderableListView.builder(
-          buildDefaultDragHandles: false,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-          header: _PrepHeader(prep: prep),
-          footer: PrepDropEnd(onDrop: _drop),
-          itemCount: prep.blocks.length,
-          onReorderItem: (a, b) => controller.moveBlock(prepId, a, b),
-          itemBuilder: (context, i) {
-            final b = prep.blocks[i];
-            return PrepDropSlot(
-              key: ValueKey(b.id),
-              onDrop: (item, {required after}) =>
-                  after ? _drop(item, after: b.id) : _drop(item, before: b.id),
-              child: _BlockCard(
-                prepId: prepId,
-                block: b,
-                index: i,
-                inSection:
-                    b.kind != PrepBlockKind.heading &&
-                    prep.blocks
-                        .take(i)
-                        .any((x) => x.kind == PrepBlockKind.heading),
-                autofocus: b.id == focusNew,
-                active: _active,
-                onAdd: (k) => _add(k, section: b.id),
+            )
+          : ReadableWidth(child: list),
+    );
+  }
+}
+
+/// Nabídka ⋯ editoru.
+class _EditorMenu extends ConsumerWidget {
+  const _EditorMenu({
+    required this.prep,
+    required this.hasFolded,
+    required this.canFold,
+    required this.onFoldAll,
+  });
+
+  final Prep prep;
+  final bool hasFolded;
+  final bool canFold;
+  final VoidCallback onFoldAll;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prepId = prep.id;
+    final controller = ref.read(prepProvider.notifier);
+    final pinned = ref.watch(pinsProvider).contains(prepPinKey(prepId));
+    final showIdea = ref.watch(prepShowIdeaProvider);
+    PopupMenuItem<String> item(String value, IconData icon, String text) =>
+        PopupMenuItem(
+          value: value,
+          child: ListTile(
+            leading: Icon(icon),
+            title: Text(text),
+            contentPadding: EdgeInsets.zero,
+          ),
+        );
+    return PopupMenuButton<String>(
+      onSelected: (v) async {
+        switch (v) {
+          case 'fold':
+            onFoldAll();
+          case 'idea':
+            ref.read(prepShowIdeaProvider.notifier).set(!showIdea);
+          case 'board':
+            openPrepBoard(context, prepId);
+          case 'versions':
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PrepVersionsScreen(prepId: prepId),
               ),
             );
-          },
+          case 'pin':
+            ref.read(pinsProvider.notifier).toggle(prepPinKey(prepId));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(pinned ? S.unpinned : S.pinned),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          case 'rehearse':
+            await Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute<Object?>(
+                builder: (_) =>
+                    PrepPresentScreen(prepId: prepId, rehearsal: true),
+              ),
+            );
+          case 'preview':
+            openPrepPreviewBeside(context, ref, prepId);
+          case 'scratch':
+            openPrepScratchBeside(context, ref, prepId);
+          case 'layout':
+            await saveCurrentWorkspace(context, ref);
+          case 'export':
+            await showPrepExport(context, ref, prep);
+          case 'device':
+            await sendPrepToDevice(context, prep);
+          case 'delete':
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: const Text(S.prepDeleteTitle),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(c).pop(false),
+                    child: const Text(S.cancel),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(c).pop(true),
+                    child: const Text(S.delete),
+                  ),
+                ],
+              ),
+            );
+            if (ok == true && context.mounted) {
+              Navigator.of(context).pop();
+              controller.remove(prepId);
+            }
+        }
+      },
+      itemBuilder: (_) => [
+        if (canFold)
+          item(
+            'fold',
+            hasFolded ? Icons.unfold_more : Icons.unfold_less,
+            hasFolded ? S.prepUnfoldAll : S.prepFoldAll,
+          ),
+        CheckedPopupMenuItem(
+          value: 'idea',
+          checked: showIdea,
+          child: const Text(S.prepIdeaShow),
         ),
-      ),
+        item('board', Icons.view_week_outlined, S.prepMenuBoard),
+        item('preview', Icons.chrome_reader_mode_outlined, S.prepPreviewBeside),
+        item('scratch', Icons.edit_note, S.prepScratchBeside),
+        item('versions', Icons.history, S.prepVersions),
+        item('rehearse', Icons.design_services_outlined, S.prepRehearsalMenu),
+        item(
+          'pin',
+          pinned ? Icons.push_pin : Icons.push_pin_outlined,
+          pinned ? S.unpinFromToday : S.pinToToday,
+        ),
+        item('layout', Icons.bookmark_add_outlined, S.workspaceSave),
+        item('export', Icons.ios_share, S.prepExportTitle),
+        item('device', Icons.devices_outlined, S.prepSendDevice),
+        item('delete', Icons.delete_outline, S.delete),
+      ],
     );
   }
 }
 
 class _PrepHeader extends ConsumerStatefulWidget {
-  const _PrepHeader({required this.prep});
+  const _PrepHeader({required this.prep, required this.showIdea});
 
   final Prep prep;
+  final bool showIdea;
 
   @override
   ConsumerState<_PrepHeader> createState() => _PrepHeaderState();
@@ -957,6 +1121,7 @@ class _PrepHeaderState extends ConsumerState<_PrepHeader> {
             ],
           ),
           const SizedBox(height: 10),
+          if (widget.showIdea) _IdeaCard(prep: prep),
           _PrepLength(prep: prep),
           _Preached(prep: prep),
         ],
@@ -1173,59 +1338,9 @@ Future<void> askPreached(
   );
 }
 
-/// Dolní lišta: přidat blok za místo, kde se právě píše.
-class _AddBar extends StatelessWidget {
-  const _AddBar({required this.onAdd});
-
-  final void Function(PrepBlockKind) onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerLow,
-      child: SafeArea(
-        top: false,
-        child: Container(
-          height: 58,
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: palette.cardBorder)),
-          ),
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-            children: [
-              for (final k in const [
-                PrepBlockKind.verse,
-                PrepBlockKind.note,
-                PrepBlockKind.heading,
-                PrepBlockKind.question,
-                PrepBlockKind.illustration,
-                PrepBlockKind.idea,
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    avatar: Icon(
-                      _blockIcon(k),
-                      size: 18,
-                      color: _blockColor(k),
-                    ),
-                    label: Text('+ ${k.label}'),
-                    onPressed: () => onAdd(k),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _BlockCard extends ConsumerStatefulWidget {
   const _BlockCard({
+    super.key,
     required this.prepId,
     required this.block,
     required this.index,
@@ -1233,6 +1348,8 @@ class _BlockCard extends ConsumerStatefulWidget {
     required this.autofocus,
     required this.active,
     required this.onAdd,
+    this.reorderable = true,
+    this.folded,
   });
 
   final int prepId;
@@ -1247,6 +1364,12 @@ class _BlockCard extends ConsumerStatefulWidget {
   /// Přidat blok do tohoto bodu (jen u bodu osnovy).
   final void Function(PrepBlockKind) onAdd;
 
+  /// V seznamu, kde jde tažením měnit pořadí (ne v režimu psaní).
+  final bool reorderable;
+
+  /// Sbalený bod: kolik bloků je pod ním skryto (null = rozbalený).
+  final int? folded;
+
   @override
   ConsumerState<_BlockCard> createState() => _BlockCardState();
 }
@@ -1260,8 +1383,8 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
   @override
   void didUpdateWidget(_BlockCard old) {
     super.didUpdateWidget(old);
-    // Text změněný jinde (druhá polovina obrazovky, mapa osnovy) – tady
-    // se zrovna nepíše, tak ho převzít.
+    // Text změněný jinde (druhá polovina obrazovky, mapa osnovy, Zpět) –
+    // tady se zrovna nepíše, tak ho převzít.
     _sync(_text, _focus, widget.block.text);
     _sync(_body, _bodyFocus, widget.block.body);
   }
@@ -1288,15 +1411,142 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
     super.dispose();
   }
 
+  PrepBlock _current() =>
+      widget.block.copyWith(text: _text.text, body: _body.text);
+
+  /// Psaní do pole; Enter za řádkem s lomítkem provede příkaz.
+  void _changed(TextEditingController c) {
+    final v = c.value;
+    final at = v.selection.baseOffset;
+    if (at > 0 && at <= v.text.length && v.text[at - 1] == '\n') {
+      final before = TextEditingValue(
+        text: v.text.substring(0, at - 1) + v.text.substring(at),
+        selection: TextSelection.collapsed(offset: at - 1),
+      );
+      if (_slashLine(before) case (final start, final end)) {
+        final slash = _parseSlash(
+          before.text.substring(start, end),
+          ref.read(booksProvider),
+        );
+        if (slash != null) {
+          c.value = before;
+          _runSlash(c, slash, start, end);
+          return;
+        }
+      }
+    }
+    ref
+        .read(prepProvider.notifier)
+        .updateBlock(widget.prepId, _current(), typing: true);
+  }
+
+  /// Smaže řádek s příkazem a vloží nový blok za tento (u bodu na začátek
+  /// bodu).
+  void _runSlash(TextEditingController c, _Slash slash, int start, int end) {
+    var text = c.text;
+    final cut = end < text.length ? end + 1 : end;
+    if (cut == text.length && start > 0) start--;
+    text = text.substring(0, start) + text.substring(cut);
+    c.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: start.clamp(0, text.length)),
+    );
+    final controller = ref.read(prepProvider.notifier);
+    controller.updateBlock(widget.prepId, _current());
+    if (slash.kind == PrepBlockKind.verse && slash.passage == null) {
+      _addVerse(context, ref, widget.prepId, after: widget.block.id);
+      return;
+    }
+    controller.addBlock(
+      widget.prepId,
+      slash.kind,
+      text: slash.text,
+      passage: slash.passage,
+      after: widget.block.id,
+    );
+  }
+
+  Widget _field({
+    required TextEditingController controller,
+    required FocusNode focus,
+    required TextStyle? style,
+    required String hint,
+    bool autofocus = false,
+    int? minLines,
+    InputBorder border = InputBorder.none,
+    bool dense = true,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TextField(
+        controller: controller,
+        focusNode: focus,
+        autofocus: autofocus,
+        minLines: minLines,
+        maxLines: null,
+        textCapitalization: TextCapitalization.sentences,
+        style: style,
+        decoration: InputDecoration(
+          hintText: hint,
+          hintMaxLines: 3,
+          border: border,
+          isDense: dense,
+        ),
+        onChanged: (_) => _changed(controller),
+      ),
+      _SlashHints(
+        controller: controller,
+        focus: focus,
+        onRun: (slash, start, end) => _runSlash(controller, slash, start, end),
+      ),
+    ],
+  );
+
+  void _menu(Object v) {
+    final controller = ref.read(prepProvider.notifier);
+    final b = widget.block;
+    switch (v) {
+      case 'delete':
+        controller.removeBlock(widget.prepId, b.id);
+      case 'focus':
+        _openFocus(context, widget.prepId, b.id);
+      case 'join':
+        controller.updateBlock(
+          widget.prepId,
+          _current().copyWith(withPrevious: !b.withPrevious),
+        );
+      case 'connections':
+        showPrepHelper(context, widget.prepId, focus: b.passage);
+      case 'read':
+        openReaderAt(context, ref, b.passage!.start);
+      case final PrepPlace place:
+        controller.updateBlock(
+          widget.prepId,
+          _current().copyWith(place: place),
+        );
+      case final PrepBlockKind k:
+        controller.updateBlock(widget.prepId, _current().copyWith(kind: k));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final b = widget.block;
     final color = _blockColor(b.kind);
-    final controller = ref.read(prepProvider.notifier);
     final heading = b.kind == PrepBlockKind.heading;
-    PrepBlock current() => b.copyWith(text: _text.text, body: _body.text);
+    final folded = widget.folded != null;
+    PopupMenuItem<Object> item(Object value, IconData icon, String text) =>
+        PopupMenuItem(
+          value: value,
+          child: ListTile(
+            leading: Icon(icon),
+            title: Text(text),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+          ),
+        );
     final card = Padding(
       padding: EdgeInsets.only(
         bottom: 8,
@@ -1311,213 +1561,185 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
             borderRadius: BorderRadius.circular(14),
             border: Border(left: BorderSide(color: color, width: 4)),
           ),
-          padding: const EdgeInsets.fromLTRB(10, 4, 0, 8),
+          padding: EdgeInsets.fromLTRB(heading ? 0 : 10, 4, 0, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
+                  if (heading && widget.reorderable)
+                    IconButton(
+                      tooltip: folded ? S.prepUnfold : S.prepFold,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        folded ? Icons.chevron_right : Icons.expand_more,
+                        color: color,
+                      ),
+                      onPressed: () => ref
+                          .read(prepFoldsProvider.notifier)
+                          .toggle(widget.prepId, b.id),
+                    )
+                  else if (heading)
+                    const SizedBox(width: 10),
                   Icon(_blockIcon(b.kind), size: 16, color: color),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      b.passage == null
-                          ? b.kind.label.toUpperCase()
-                          : passageLabel(ref, b.passage!),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: b.passage == null ? 1 : 0,
-                      ),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            b.passage == null
+                                ? b.kind.label.toUpperCase()
+                                : passageLabel(ref, b.passage!),
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: b.passage == null ? 1 : 0,
+                            ),
+                          ),
+                        ),
+                        // Jen co je jinak než obvykle: místo při kázání.
+                        if (b.place != PrepPlace.auto)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Tooltip(
+                              message: '${S.prepPlace}: ${b.place.label}',
+                              child: Icon(
+                                switch (b.place) {
+                                  PrepPlace.full => Icons.crop_landscape,
+                                  PrepPlace.left => Icons.align_horizontal_left,
+                                  _ => Icons.align_horizontal_right,
+                                },
+                                size: 15,
+                                color: palette.gold,
+                              ),
+                            ),
+                          ),
+                        if (folded && widget.folded! > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Text(
+                              S.prepFoldedCount(widget.folded!),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: palette.muted,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (b.passage case final p?) ...[
-                    IconButton(
-                      tooltip: S.prepConnections,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.hub_outlined, size: 20),
-                      onPressed: () =>
-                          showPrepHelper(context, widget.prepId, focus: p),
-                    ),
-                    IconButton(
-                      tooltip: S.treeRead,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(
-                        Icons.chrome_reader_mode_outlined,
-                        size: 20,
-                      ),
-                      onPressed: () => openReaderAt(context, ref, p.start),
-                    ),
-                  ],
-                  PopupMenuButton<PrepPlace>(
-                    tooltip: S.prepPlace,
-                    initialValue: b.place,
-                    icon: Icon(
-                      switch (b.place) {
-                        PrepPlace.auto => Icons.dashboard_outlined,
-                        PrepPlace.full => Icons.crop_landscape,
-                        PrepPlace.left => Icons.align_horizontal_left,
-                        PrepPlace.right => Icons.align_horizontal_right,
-                      },
-                      size: 20,
-                      color: b.place == PrepPlace.auto
-                          ? palette.muted
-                          : palette.gold,
-                    ),
-                    onSelected: (v) => controller.updateBlock(
-                      widget.prepId,
-                      current().copyWith(place: v),
-                    ),
+                  PopupMenuButton<Object>(
+                    icon: const Icon(Icons.more_horiz, size: 20),
+                    onSelected: _menu,
                     itemBuilder: (_) => [
-                      PopupMenuItem<PrepPlace>(
+                      if (widget.reorderable)
+                        item('focus', Icons.fullscreen, S.prepFocusMode),
+                      if (b.passage != null) ...[
+                        item(
+                          'connections',
+                          Icons.hub_outlined,
+                          S.prepConnections,
+                        ),
+                        item(
+                          'read',
+                          Icons.chrome_reader_mode_outlined,
+                          S.treeRead,
+                        ),
+                      ],
+                      const PopupMenuDivider(),
+                      if (widget.index > 0)
+                        CheckedPopupMenuItem(
+                          value: 'join',
+                          checked: b.withPrevious,
+                          child: const Text(S.prepJoinMenu),
+                        ),
+                      PopupMenuItem<Object>(
                         enabled: false,
-                        child: Text(S.prepPlace),
+                        height: 32,
+                        child: Text(
+                          S.prepOnStage,
+                          style: theme.textTheme.labelSmall,
+                        ),
                       ),
                       for (final v in PrepPlace.values)
-                        CheckedPopupMenuItem(
+                        CheckedPopupMenuItem<Object>(
                           value: v,
                           checked: b.place == v,
                           child: Text(v.label),
                         ),
-                    ],
-                  ),
-                  if (widget.index > 0)
-                    IconButton(
-                      tooltip: b.withPrevious ? S.prepJoinedTip : S.prepJoinTip,
-                      visualDensity: VisualDensity.compact,
-                      isSelected: b.withPrevious,
-                      icon: Icon(
-                        b.withPrevious ? Icons.link : Icons.link_off,
-                        size: 20,
-                        color: b.withPrevious ? palette.gold : palette.muted,
-                      ),
-                      onPressed: () => controller.updateBlock(
-                        widget.prepId,
-                        current().copyWith(withPrevious: !b.withPrevious),
-                      ),
-                    ),
-                  PopupMenuButton<Object>(
-                    icon: const Icon(Icons.more_horiz, size: 20),
-                    onSelected: (v) {
-                      if (v == 'delete') {
-                        controller.removeBlock(widget.prepId, b.id);
-                      } else if (v case final PrepBlockKind k) {
-                        controller.updateBlock(
-                          widget.prepId,
-                          current().copyWith(kind: k),
-                        );
-                      }
-                    },
-                    itemBuilder: (_) => [
+                      const PopupMenuDivider(),
                       if (b.kind != PrepBlockKind.verse)
                         for (final k in PrepBlockKind.values)
                           if (k != b.kind && k != PrepBlockKind.verse)
-                            PopupMenuItem(
-                              value: k,
-                              child: Text('${S.prepChangeTo} ${k.label}'),
+                            item(
+                              k,
+                              _blockIcon(k),
+                              '${S.prepChangeTo} ${k.label}',
                             ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text(S.delete),
-                      ),
+                      item('delete', Icons.delete_outline, S.delete),
                     ],
                   ),
-                  ReorderableDragStartListener(
-                    index: widget.index,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Icon(Icons.drag_indicator, size: 20),
-                    ),
-                  ),
+                  if (widget.reorderable)
+                    ReorderableDragStartListener(
+                      index: widget.index,
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Icon(Icons.drag_indicator, size: 20),
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 8),
                 ],
               ),
               if (b.passage != null)
                 _VerseText(prepId: widget.prepId, block: b),
               Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: TextField(
+                padding: EdgeInsets.only(right: 12, left: heading ? 14 : 0),
+                child: _field(
                   controller: _text,
-                  focusNode: _focus,
+                  focus: _focus,
                   autofocus: widget.autofocus,
-                  maxLines: null,
-                  textCapitalization: TextCapitalization.sentences,
                   style: heading
                       ? theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         )
                       : theme.textTheme.bodyLarge,
-                  decoration: InputDecoration(
-                    hintText: _blockHint(b.kind),
-                    border: InputBorder.none,
-                    isDense: true,
-                  ),
-                  onChanged: (_) => controller.updateBlock(
-                    widget.prepId,
-                    current(),
-                    typing: true,
-                  ),
+                  hint: _blockHint(b.kind),
                 ),
               ),
-              if (heading) ...[
+              if (heading && !folded) ...[
                 Container(
-                  margin: const EdgeInsets.fromLTRB(0, 4, 12, 0),
+                  margin: const EdgeInsets.fromLTRB(14, 4, 12, 0),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
                     color: palette.card,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: palette.cardBorder),
                   ),
-                  child: TextField(
+                  child: _field(
                     controller: _body,
-                    focusNode: _bodyFocus,
+                    focus: _bodyFocus,
                     minLines: 2,
-                    maxLines: null,
-                    textCapitalization: TextCapitalization.sentences,
+                    dense: false,
                     style: theme.textTheme.bodyLarge,
-                    decoration: InputDecoration(
-                      hintText: b.hint.isEmpty ? S.prepBodyHint : b.hint,
-                      hintMaxLines: 3,
-                      border: InputBorder.none,
-                    ),
-                    onChanged: (_) => controller.updateBlock(
-                      widget.prepId,
-                      current(),
-                      typing: true,
-                    ),
+                    hint: b.hint.isEmpty ? S.prepBodyHint : b.hint,
                   ),
                 ),
-                // Kolik slov a minut má tento bod i s tím, co je pod ním.
-                _SectionLength(prepId: widget.prepId, headingId: b.id),
                 Padding(
-                  padding: const EdgeInsets.only(top: 6, right: 8),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  padding: const EdgeInsets.only(left: 14),
+                  child: Row(
                     children: [
-                      for (final k in const [
-                        PrepBlockKind.verse,
-                        PrepBlockKind.note,
-                        PrepBlockKind.question,
-                      ])
-                        _SmallAdd(kind: k, onTap: () => widget.onAdd(k)),
-                      PopupMenuButton<PrepBlockKind>(
-                        tooltip: S.prepMore,
-                        onSelected: widget.onAdd,
-                        itemBuilder: (_) => [
-                          for (final k in const [
-                            PrepBlockKind.illustration,
-                            PrepBlockKind.idea,
-                          ])
-                            PopupMenuItem(
-                              value: k,
-                              child: Text('+ ${k.label}'),
-                            ),
-                        ],
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
-                          child: Icon(Icons.more_horiz, size: 18),
+                      // Kolik slov a minut má tento bod i s tím, co je pod ním.
+                      Expanded(
+                        child: _SectionLength(
+                          prepId: widget.prepId,
+                          headingId: b.id,
                         ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, right: 8),
+                        child: _AddToPoint(onAdd: widget.onAdd),
                       ),
                     ],
                   ),
@@ -1559,41 +1781,6 @@ class _BlockCardState extends ConsumerState<_BlockCard> {
         ),
         card,
       ],
-    );
-  }
-}
-
-/// Malé tlačítko „+ Verš“ v bodu osnovy.
-class _SmallAdd extends StatelessWidget {
-  const _SmallAdd({required this.kind, required this.onTap});
-
-  final PrepBlockKind kind;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _blockColor(kind);
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.45)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(_blockIcon(kind), size: 15, color: color),
-            const SizedBox(width: 4),
-            Text(
-              '+ ${kind.label}',
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -78,6 +78,7 @@ class PrepPreviewScreen extends ConsumerWidget {
     super.key,
     required this.prepId,
     this.beside = false,
+    this.snapshot,
   });
 
   final int prepId;
@@ -85,11 +86,15 @@ class PrepPreviewScreen extends ConsumerWidget {
   /// Otevřené vedle editoru (místo zpět je zavření panelu).
   final bool beside;
 
+  /// Starší uložená verze (místo současného stavu); dole tlačítko obnovit.
+  final PrepVersion? snapshot;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prep = ref.watch(
+    final live = ref.watch(
       prepProvider.select((l) => l.where((p) => p.id == prepId).firstOrNull),
     );
+    final prep = snapshot?.prep ?? live;
     if (prep == null) return Scaffold(appBar: AppBar());
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
@@ -109,6 +114,29 @@ class PrepPreviewScreen extends ConsumerWidget {
             style: theme.textTheme.titleSmall?.copyWith(color: palette.gold),
           ),
         ),
+      for (final (label, text) in [
+        (S.prepIdeaMain, prep.idea),
+        (S.prepIdeaAim, prep.aim),
+      ])
+        if (text.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$label: ',
+                    style: TextStyle(
+                      color: palette.gold,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  TextSpan(text: text.trim()),
+                ],
+              ),
+              style: body,
+            ),
+          ),
       const SizedBox(height: 12),
     ];
     var point = 0;
@@ -208,16 +236,46 @@ class PrepPreviewScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !beside,
-        title: const Text(S.prepPreview),
+        title: Text(
+          snapshot == null ? S.prepPreview : _dateTime(snapshot!.time),
+        ),
         actions: [if (beside) const _CloseBeside()],
       ),
+      floatingActionButton: snapshot == null
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              icon: const Icon(Icons.restore),
+              label: const Text(S.prepVersionRestore),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    content: const Text(S.prepVersionRestoreAsk),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(c).pop(false),
+                        child: const Text(S.cancel),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.of(c).pop(true),
+                        child: const Text(S.prepVersionRestore),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true && context.mounted) {
+                  Navigator.of(context).pop(true);
+                }
+              },
+            ),
       body: ReadableWidth(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             20,
             4,
             20,
-            MediaQuery.paddingOf(context).bottom + 32,
+            MediaQuery.paddingOf(context).bottom + (snapshot == null ? 32 : 96),
           ),
           children: children,
         ),

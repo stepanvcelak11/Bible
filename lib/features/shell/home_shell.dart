@@ -17,7 +17,8 @@ import '../reader/presentation/reader_screen.dart';
 import '../search/presentation/search_screen.dart';
 import '../today/presentation/today_screen.dart';
 import '../translations/application/translation_controller.dart';
-import '../prep/presentation/prep_screen.dart' show PrepEditorScreen, newPrep;
+import '../prep/presentation/prep_screen.dart'
+    show PrepEditorScreen, newPrep, prepUndo;
 import '../prep/application/prep_controller.dart' show prepProvider;
 import '../settings/application/ui_visibility.dart';
 import 'quick_access.dart';
@@ -172,6 +173,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (focused != null && ModalRoute.of(focused) is PopupRoute) return false;
     final k = e.logicalKey;
     void tab(AppTab t) => _select(t);
+    // Zpět / Znovu v přípravě (v textovém poli má svoje Zpět pole samo).
+    if ((k == LogicalKeyboardKey.keyZ || k == LogicalKeyboardKey.keyY) &&
+        focused?.findAncestorStateOfType<EditableTextState>() == null) {
+      final prepId = ref.read(activePrepProvider);
+      if (prepId == null) return false;
+      prepUndo(
+        prepId,
+        ref.read(prepProvider.notifier),
+        redo: k == LogicalKeyboardKey.keyY || keys.isShiftPressed,
+      );
+      return true;
+    }
     if (k == LogicalKeyboardKey.keyK || k == LogicalKeyboardKey.keyF) {
       tab(AppTab.search);
     } else if (k == LogicalKeyboardKey.keyJ) {

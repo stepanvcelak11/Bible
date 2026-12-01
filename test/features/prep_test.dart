@@ -487,4 +487,42 @@ void main() {
     expect(prepMatches(p, 'vinice', label), isFalse);
     expect(prepMatches(p, '  ', label), isTrue);
   });
+
+  test('příprava: Zpět/Znovu, psaní jako jeden krok, verze', () async {
+    final c = await container();
+    final ctrl = c.read(prepProvider.notifier);
+    final prep = ctrl.create(title: 'A', template: false);
+    expect(ctrl.canUndo(prep.id), isFalse);
+    final b = ctrl.addBlock(prep.id, PrepBlockKind.note);
+    // Souvislé psaní = jeden krok.
+    for (final t in ['K', 'Ko', 'Kon']) {
+      ctrl.updateBlock(prep.id, b.copyWith(text: t), typing: true);
+    }
+    ctrl.setIdea(prep.id, idea: 'Myšlenka');
+    expect(ctrl.undo(prep.id), isTrue);
+    expect(ctrl.byId(prep.id)!.blocks.single.text, '');
+    expect(ctrl.byId(prep.id)!.idea, '');
+    expect(ctrl.undo(prep.id), isTrue);
+    expect(ctrl.byId(prep.id)!.blocks, isEmpty);
+    expect(ctrl.canUndo(prep.id), isFalse);
+    expect(ctrl.redo(prep.id), isTrue);
+    expect(ctrl.redo(prep.id), isTrue);
+    expect(ctrl.byId(prep.id)!.idea, 'Myšlenka');
+    expect(ctrl.byId(prep.id)!.blocks.single.text, 'Kon');
+    // Hlavní myšlenka se ukládá.
+    final json = Prep.fromJson(ctrl.byId(prep.id)!.toJson())!;
+    expect(json.idea, 'Myšlenka');
+    // Verze: ručně, obnovení uloží současný stav.
+    ctrl.saveVersion(prep.id, PrepVersionKind.manual);
+    ctrl.setTitle(prep.id, 'B');
+    final v = ctrl.versions(prep.id).first;
+    expect(v.prep.title, 'A');
+    ctrl.restoreVersion(v);
+    expect(ctrl.byId(prep.id)!.title, 'A');
+    expect(ctrl.versions(prep.id).first.kind, PrepVersionKind.beforeRestore);
+    expect(ctrl.versions(prep.id).first.prep.title, 'B');
+    // Smazaná příprava nemá verze.
+    ctrl.remove(prep.id);
+    expect(ctrl.versions(prep.id), isEmpty);
+  });
 }

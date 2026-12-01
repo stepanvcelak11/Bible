@@ -36,7 +36,8 @@ import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
         PrepScratchScreen,
         PrepPreviewScreen,
         PrepListScreen,
-        openPreps;
+        openPreps,
+        prepShowIdeaProvider;
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
@@ -324,6 +325,126 @@ void main() {
     );
   });
 
+  appTest('příprava: osnova, sbalení, myšlenka, lomítko, zpět, verze', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    await pumpApp(tester, openBible: false);
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    final ctrl = container.read(prepProvider.notifier);
+    final prep = ctrl.create(title: 'Dobrý pastýř');
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrepEditorScreen(prepId: prep.id),
+      ),
+    );
+    await settle(tester);
+    PrepBlock heading(int i) => ctrl
+        .byId(prep.id)!
+        .blocks
+        .where((b) => b.kind == PrepBlockKind.heading)
+        .elementAt(i);
+    // Hlavní myšlenka nahoře.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'O čem to kázání je – jednou větou?'),
+      'Ježíš zná své ovce',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(ctrl.byId(prep.id)!.idea, 'Ježíš zná své ovce');
+    // Osnova po straně: všechny body; sbalit vše skryje obsah bodů.
+    expect(find.text('Osnova'), findsOneWidget);
+    expect(find.text('4.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sbalit vše'));
+    await settle(tester);
+    expect(find.text('Čím zaujmout? O čem to dnes bude?'), findsNothing);
+    await tester.tap(find.byTooltip('Rozbalit vše'));
+    await settle(tester);
+    // Skok z osnovy na poslední bod.
+    final last = heading(5);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.text(last.text),
+      ),
+    );
+    await settle(tester);
+    expect(find.text(last.hint), findsOneWidget);
+    // Lomítko: „/J 3,16“ + Enter v textu bodu vloží verš za bod.
+    final body = find.widgetWithText(TextField, last.hint);
+    await tester.tap(body);
+    await settle(tester);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '/J 3,16',
+        selection: TextSelection.collapsed(offset: 7),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Vložit verš Jan 3,16'), findsOneWidget);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '/J 3,16\n',
+        selection: TextSelection.collapsed(offset: 8),
+      ),
+    );
+    await settle(tester);
+    var blocks = ctrl.byId(prep.id)!.blocks;
+    final at = blocks.indexWhere((b) => b.id == last.id);
+    expect(blocks[at + 1].passage, const Passage(43, 3, 16, 16));
+    expect(blocks[at].body, '');
+    // Zpět vrátí vložení, Znovu ho vrátí zpátky.
+    await tester.tap(find.byTooltip('Zpět (Ctrl+Z)'));
+    await settle(tester);
+    blocks = ctrl.byId(prep.id)!.blocks;
+    expect(blocks.where((b) => b.passage != null), isEmpty);
+    await tester.tap(find.byTooltip('Znovu (Ctrl+Y)'));
+    await settle(tester);
+    expect(
+      ctrl.byId(prep.id)!.blocks.where((b) => b.passage != null),
+      hasLength(1),
+    );
+    // Hlavní myšlenka jde vypnout.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('Zobrazit nabídku'),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(
+      find.text('Ukazovat hlavní myšlenku'),
+      warnIfMissed: false,
+    );
+    await settle(tester);
+    expect(container.read(prepShowIdeaProvider), isFalse);
+    // Historie verzí: uložit ručně a obnovit.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('Zobrazit nabídku'),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Historie verzí'));
+    await settle(tester);
+    await tester.tap(find.text('Uložit verzi teď'));
+    await settle(tester);
+    expect(find.textContaining('Uloženo ručně'), findsOneWidget);
+    ctrl.setTitle(prep.id, 'Jiný název');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.textContaining('Uloženo ručně'));
+    await settle(tester);
+    await tester.tap(find.text('Obnovit tuto verzi'));
+    await settle(tester);
+    await tester.tap(find.text('Obnovit tuto verzi').last);
+    await settle(tester);
+    expect(ctrl.byId(prep.id)!.title, 'Dobrý pastýř');
+    expect(ctrl.versions(prep.id).first.kind, PrepVersionKind.beforeRestore);
+  });
+
   appTest('hledání z Bible ve splitu jen v polovině s Biblí', (tester) async {
     await pumpApp(tester, openBible: false);
     container.read(splitViewProvider.notifier).set(true);
@@ -470,8 +591,10 @@ void main() {
       'Kdo z vás někdy pásl ovce?',
     );
     await settle(tester);
-    // „+ Poznámka“ v bodu Úvod vloží poznámku přímo pod něj.
-    await tester.tap(find.text('+ Poznámka').first);
+    // „Přidat do bodu → Poznámka“ v bodu Úvod vloží poznámku přímo pod něj.
+    await tester.tap(find.text('Přidat do bodu').first);
+    await settle(tester);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Poznámka'));
     await settle(tester);
     final blocks = container.read(prepProvider).single.blocks;
     expect(blocks[1].body, 'Kdo z vás někdy pásl ovce?');

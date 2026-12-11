@@ -7,9 +7,18 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 36;
+const whatsNewVersion = 37;
 
 const _items = [
+  (
+    Icons.view_column_outlined,
+    'Kázání: bylo · teď · bude',
+    'V prezentačním režimu v nabídce rozvržení zvolte Zobrazení: „Teď '
+        'a dál“ (dva sloupce) nebo „Bylo · teď · bude“ (tři sloupce). '
+        'Vidíte, co jste právě říkal, co říkáte a čím navážete. Klepnutí '
+        'vpravo posune o krok dál, vlevo zpět. Víc věcí k jednomu bodu: '
+        '„Celé body najednou“; rozmístění upravíte ve zkušebním kázání.',
+  ),
   (
     Icons.toc,
     'Přehlednější příprava',

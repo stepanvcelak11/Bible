@@ -31,6 +31,18 @@ Map<int, PrepFrame> defaultFrames(List<PrepBlock> blocks, PrepLayout layout) {
   return out;
 }
 
+/// Jak se obrazovky při kázání ukazují.
+enum PrepPresentView {
+  /// Jen aktuální obrazovka.
+  single,
+
+  /// Aktuální obrazovka a vedle ní, co přijde.
+  two,
+
+  /// Co bylo, co je a co bude – orientace, jak navázat.
+  three,
+}
+
 /// Prezentační režim: velké písmo, listování po obrazovkách, postupné
 /// odkrývání bloků po klepnutích a stopky. Ve zkušebním režimu (úpravy)
 /// jde každý blok přesunout, zvětšit a nastavit, kdy se objeví.
@@ -74,6 +86,16 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
       ? PrepSlideMode.sections
       : PrepSlideMode.custom;
 
+  late var _view =
+      PrepPresentView.values.asNameMap()[ref
+          .read(appPreferencesProvider)
+          .prepPresentView] ??
+      PrepPresentView.single;
+
+  /// Víc obrazovek vedle sebe (bylo / teď / bude); klepnutí posouvá
+  /// o celou obrazovku.
+  bool get _flow => !_editing && _view != PrepPresentView.single;
+
   /// Ukazovat rámečky oblastí pro klepnutí (vlevo zpět, vpravo dál).
   late var _zones = ref.read(appPreferencesProvider).prepTapZones;
 
@@ -104,7 +126,7 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
       ({for (final b in slide) b.step}..remove(0)).toList()..sort();
 
   void _next(List<List<PrepBlock>> slides) {
-    if (_page > 0) {
+    if (_page > 0 && !_flow) {
       final later = _steps(slides[_page - 1]).where((s) => s > _step);
       if (later.isNotEmpty) {
         setState(() => _step = later.first);
@@ -121,7 +143,7 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
   }
 
   void _prev(List<List<PrepBlock>> slides) {
-    if (_page > 0) {
+    if (_page > 0 && !_flow) {
       final earlier = [0, ..._steps(slides[_page - 1])].where((s) => s < _step);
       if (earlier.isNotEmpty) {
         setState(() => _step = earlier.last);
@@ -341,7 +363,9 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
     required int page,
     required int step,
     bool preview = false,
+    double? scale,
   }) {
+    final textScale = scale ?? (preview ? 1.0 : _scale);
     final editing = _editing && !preview;
     final key = prepSlideKey(slide);
     final free =
@@ -357,7 +381,7 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
               subtitle: prep.passages.isEmpty
                   ? prep.kind.label
                   : prep.passages.map((p) => passageLabel(ref, p)).join(' · '),
-              scale: preview ? 1 : _scale,
+              scale: textScale,
               big: true,
             ),
           ),
@@ -376,7 +400,7 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
               }
             : _frames(slide),
         step: step,
-        scale: preview ? 1 : _scale,
+        scale: textScale,
         editing: editing,
         selected: preview ? null : _selected,
         onSelect: (id) => setState(() => _selected = id),
@@ -398,10 +422,128 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
           child: _GroupSlide(
             blocks: slide,
             layout: _layout,
-            scale: preview ? 1 : _scale,
+            scale: textScale,
             step: step,
           ),
         ),
+      ),
+    );
+  }
+
+  /// Bylo · teď · bude: obrazovky vedle sebe (na výšku pod sebou),
+  /// aktuální největší a zvýrazněná.
+  Widget _flowView(Prep prep, List<List<PrepBlock>> slides, int count) {
+    String name(int page) => page == 0
+        ? (prep.title.isEmpty ? S.prepUntitled : prep.title)
+        : _slideName(slides[page - 1]);
+    Widget column(int page, String label, {required bool current}) {
+      final valid = page >= 0 && page < count;
+      final accent = current ? const Color(0xFFE8C77E) : _ink;
+      return Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+              child: Text(
+                valid ? '$label  ·  ${page + 1}. ${name(page)}' : label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: accent.withValues(alpha: current ? 1 : 0.6),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: current
+                      ? const Color(0xFF1E1A15)
+                      : const Color(0xFF191612),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: current ? const Color(0xFFE8C77E) : _line,
+                    width: current ? 2 : 1,
+                  ),
+                ),
+                child: !valid
+                    ? Center(
+                        child: Text(
+                          S.prepViewEnd,
+                          style: TextStyle(
+                            color: _ink.withValues(alpha: 0.35),
+                            fontSize: 18,
+                          ),
+                        ),
+                      )
+                    : LayoutBuilder(
+                        builder: (context, c) {
+                          // Sousední obrazovky menším písmem, ať se vejdou.
+                          final k = current ? 1.0 : 0.72;
+                          final size = Size(c.maxWidth / k, c.maxHeight / k);
+                          return Opacity(
+                            opacity: current ? 1 : 0.55,
+                            // Aktuální obrazovku jde posouvat (dlouhý text).
+                            child: IgnorePointer(
+                              ignoring: !current,
+                              child: FittedBox(
+                                fit: BoxFit.contain,
+                                child: MediaQuery(
+                                  data: MediaQuery.of(context)
+                                      .copyWith(size: size),
+                                  child: SizedBox.fromSize(
+                                    size: size,
+                                    child: _content(
+                                      prep,
+                                      page == 0
+                                          ? const <PrepBlock>[]
+                                          : slides[page - 1],
+                                      page: page,
+                                      step: 99,
+                                      preview: true,
+                                      scale: _scale * (current ? 1 : 0.85),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final three = _view == PrepPresentView.three;
+    final children = [
+      if (three)
+        Expanded(child: column(_page - 1, S.prepViewWas, current: false)),
+      Expanded(
+        flex: three ? 2 : 3,
+        child: column(_page, S.prepViewNow, current: true),
+      ),
+      Expanded(
+        flex: three ? 1 : 2,
+        child: column(_page + 1, S.prepViewNext, current: false),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, c) => Padding(
+        padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+        child: c.maxWidth >= c.maxHeight
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              )
+            : Column(children: children),
       ),
     );
   }
@@ -480,6 +622,10 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
                     case final PrepLayout l:
                       _layout = l;
                       prefs.setPrepLayout(l.name);
+                    case final PrepPresentView view:
+                      _view = view;
+                      _step = 0;
+                      prefs.setPrepPresentView(view.name);
                     case 'zones':
                       _zones = !_zones;
                       prefs.setPrepTapZones(_zones);
@@ -487,6 +633,21 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
                 });
               },
               itemBuilder: (_) => [
+                const PopupMenuItem<Object>(
+                  enabled: false,
+                  child: Text(S.prepPresentView),
+                ),
+                for (final (v, title) in const [
+                  (PrepPresentView.single, S.prepViewSingle),
+                  (PrepPresentView.two, S.prepViewTwo),
+                  (PrepPresentView.three, S.prepViewThree),
+                ])
+                  CheckedPopupMenuItem<Object>(
+                    value: v,
+                    checked: _view == v,
+                    child: Text(title),
+                  ),
+                const PopupMenuDivider(),
                 const PopupMenuItem<Object>(
                   enabled: false,
                   child: Text(S.prepSlideMode),
@@ -607,12 +768,15 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
                     child: KeyedSubtree(
-                      key: ValueKey(_page),
-                      child: _content(prep, slide, page: _page, step: _step),
+                      key: ValueKey((_page, _flow)),
+                      child: _flow
+                          ? _flowView(prep, slides, count)
+                          : _content(prep, slide, page: _page, step: _step),
                     ),
                   ),
                 ),
-                if (_zones && !_editing)
+                // Bylo · teď · bude: sloupce samy ukazují, kam klepnout.
+                if (_zones && !_editing && !_flow)
                   Positioned.fill(
                     child: IgnorePointer(
                       child: _TapZones(
@@ -621,7 +785,9 @@ class _PrepPresentScreenState extends ConsumerState<PrepPresentScreen> {
                         canBack: _page > 0,
                         canNext:
                             _page < count - 1 ||
-                            (_page > 0 && _steps(slide).any((s) => s > _step)),
+                            (_page > 0 &&
+                                !_flow &&
+                                _steps(slide).any((s) => s > _step)),
                       ),
                     ),
                   ),

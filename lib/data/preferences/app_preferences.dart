@@ -83,6 +83,11 @@ class AppPreferences {
       _prefs.setString('prep.layout', value);
 
   /// Při kázání ukazovat rámečky oblastí pro klepnutí (zpět / dál).
+  /// Zobrazení při kázání: jedna obrazovka / teď a dál / bylo, teď, bude.
+  String? get prepPresentView => _prefs.getString('prep.presentView');
+  Future<void> setPrepPresentView(String value) =>
+      _prefs.setString('prep.presentView', value);
+
   bool get prepTapZones => _prefs.getBool('prep.tapZones') ?? true;
   Future<void> setPrepTapZones(bool value) =>
       _prefs.setBool('prep.tapZones', value);
@@ -301,6 +306,7 @@ class AppPreferences {
     'prep.layout',
     'prep.slideMode',
     'prep.tapZones',
+    'prep.presentView',
     'ui.hidden',
   ];
 

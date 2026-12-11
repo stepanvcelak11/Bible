@@ -552,6 +552,14 @@ abstract final class S {
   static const prepOverview = 'Přehled obrazovek';
   static const prepOverviewTitle = 'Úvod';
   static const prepTapZones = 'Ukazovat oblasti pro klepnutí';
+  static const prepPresentView = 'Zobrazení';
+  static const prepViewSingle = 'Jedna obrazovka';
+  static const prepViewTwo = 'Teď a dál (dva sloupce)';
+  static const prepViewThree = 'Bylo · teď · bude (tři sloupce)';
+  static const prepViewWas = 'BYLO';
+  static const prepViewNow = 'TEĎ';
+  static const prepViewNext = 'DÁL';
+  static const prepViewEnd = 'Konec';
   static const prepBack = 'Zpět';
   static const prepForward = 'Dál';
   static const prepMarks = 'Zvýraznit slova';

@@ -37,7 +37,8 @@ import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
         PrepPreviewScreen,
         PrepListScreen,
         openPreps,
-        prepShowIdeaProvider;
+        prepShowIdeaProvider,
+        PrepPresentScreen;
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
@@ -443,6 +444,41 @@ void main() {
     await settle(tester);
     expect(ctrl.byId(prep.id)!.title, 'Dobrý pastýř');
     expect(ctrl.versions(prep.id).first.kind, PrepVersionKind.beforeRestore);
+  });
+
+  appTest('kázání: bylo · teď · bude, klepnutím o krok dál a zpět', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    await pumpApp(tester, openBible: false);
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    await container.read(appPreferencesProvider).setPrepPresentView('three');
+    final ctrl = container.read(prepProvider.notifier);
+    final prep = ctrl.create(title: 'Pastýř', template: false);
+    for (final t in ['První myšlenka', 'Druhá myšlenka', 'Třetí myšlenka']) {
+      ctrl.addBlock(prep.id, PrepBlockKind.note, text: t);
+    }
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrepPresentScreen(prepId: prep.id),
+      ),
+    );
+    await settle(tester);
+    expect(find.textContaining('TEĎ  ·  1. Pastýř'), findsOneWidget);
+    expect(find.textContaining('DÁL  ·  2. První myšlenka'), findsOneWidget);
+    // Klepnutí vpravo: o obrazovku dál, předchozí je vlevo.
+    await tester.tapAt(const Offset(1000, 400));
+    await settle(tester);
+    expect(find.textContaining('BYLO  ·  1. Pastýř'), findsOneWidget);
+    expect(find.textContaining('TEĎ  ·  2. První myšlenka'), findsOneWidget);
+    expect(find.textContaining('DÁL  ·  3. Druhá myšlenka'), findsOneWidget);
+    // Klepnutí vlevo: zpět.
+    await tester.tapAt(const Offset(100, 400));
+    await settle(tester);
+    expect(find.textContaining('TEĎ  ·  1. Pastýř'), findsOneWidget);
   });
 
   appTest('hledání z Bible ve splitu jen v polovině s Biblí', (tester) async {

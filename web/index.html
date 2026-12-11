@@ -53,11 +53,10 @@
     // Offline režim: service worker uloží celou aplikaci do mezipaměti.
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
+        // Service worker si celou aplikaci uloží při instalaci; nová verze
+        // převezme řízení, až je celá stažená (stará do té doby funguje).
         navigator.serviceWorker.register('sw.js').catch((e) =>
           console.warn('Service worker se nepodařilo zaregistrovat', e));
-        // Dotáhnout zbytek aplikace pro offline (kdyby se přerušilo).
-        navigator.serviceWorker.ready.then((r) =>
-          r.active && r.active.postMessage('precache'));
       });
     }
     // Barva stavového řádku podle motivu aplikace (volá Flutter).

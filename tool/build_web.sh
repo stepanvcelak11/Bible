@@ -46,7 +46,8 @@ fi
 # Zastaralý service worker Flutteru nepoužíváme (máme vlastní sw.js).
 rm -f build/web/flutter_service_worker.js
 
-# Service worker: předem uložit vše, co aplikace potřebuje offline.
+# Service worker: předem uložit vše, co aplikace potřebuje offline (s hashem
+# každého souboru – při aktualizaci se stáhnou jen změněné).
 # Vynechané: varianty rendereru pro Chrome / Wasm build (Safari používá
 # canvaskit/canvaskit.wasm) a licence (NOTICES). Pokud je prohlížeč přesto
 # vyžádá, sw.js je uloží při prvním použití.
@@ -57,16 +58,18 @@ web = Path('build/web')
 skip = ['sw.js', '.*', '*.map', '*.symbols', 'assets/NOTICES', 'data/*',
         'canvaskit/chromium/*', 'canvaskit/webparagraph/*',
         'canvaskit/skwasm*', 'canvaskit/wimp*']
-files, h = [], hashlib.sha256()
+files, h = {}, hashlib.sha256()
 for p in sorted(web.rglob('*')):
     rel = p.relative_to(web).as_posix()
     if p.is_dir() or any(fnmatch.fnmatch(rel, pat) for pat in skip):
         continue
-    files.append(rel)
-    h.update(rel.encode()); h.update(p.read_bytes())
-precache = ['./'] + files
+    data = p.read_bytes()
+    files[rel] = hashlib.sha256(data).hexdigest()[:16]
+    h.update(rel.encode()); h.update(data)
+# './' = index.html (otevření aplikace).
+precache = {'./': files['index.html'], **files}
 sw = Path('tool/web/sw.template.js').read_text(encoding='utf-8')
-sw = sw.replace('__VERSION__', h.hexdigest()[:12]).replace('__PRECACHE__', json.dumps(precache, indent=2))
+sw = sw.replace('__VERSION__', h.hexdigest()[:12]).replace('__FILES__', json.dumps(precache, indent=2))
 (web / 'sw.js').write_text(sw, encoding='utf-8')
 size = sum((web / f).stat().st_size for f in files) / 1_048_576
 print(f'Service worker: {len(files)} souborů, {size:.1f} MB do mezipaměti')

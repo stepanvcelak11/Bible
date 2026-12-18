@@ -525,4 +525,23 @@ void main() {
     ctrl.remove(prep.id);
     expect(ctrl.versions(prep.id), isEmpty);
   });
+
+  test('myšlenková mapa: uložení a Zpět', () async {
+    final c = await container();
+    final ctrl = c.read(prepProvider.notifier);
+    final prep = ctrl.create(title: 'A', template: false);
+    expect(prep.map, isEmpty);
+    ctrl.setMap(prep.id, const [
+      PrepMapBranch('Texty', items: ['J 10,11'], color: 2),
+      PrepMapBranch('Kroky'),
+    ]);
+    final back = Prep.fromJson(ctrl.byId(prep.id)!.toJson())!;
+    expect(back.map.length, 2);
+    expect(back.map.first.title, 'Texty');
+    expect(back.map.first.items, ['J 10,11']);
+    expect(back.map.first.color, 2);
+    expect(back.map.last.items, isEmpty);
+    expect(ctrl.undo(prep.id), isTrue);
+    expect(ctrl.byId(prep.id)!.map, isEmpty);
+  });
 }

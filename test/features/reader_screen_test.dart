@@ -38,7 +38,8 @@ import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
         PrepListScreen,
         openPreps,
         prepShowIdeaProvider,
-        PrepPresentScreen;
+        PrepPresentScreen,
+        PrepMapScreen;
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
@@ -481,6 +482,80 @@ void main() {
     expect(find.textContaining('TEĎ  ·  1. Pastýř'), findsOneWidget);
   });
 
+  appTest('příprava: myšlenková mapa, hledání, přehled, do osnovy', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    await pumpApp(tester, openBible: false);
+    tester.view.physicalSize = const Size(2400, 1600);
+    tester.view.devicePixelRatio = 2;
+    final ctrl = container.read(prepProvider.notifier);
+    final prep = ctrl.create(title: 'Pastýř', template: false);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(
+      MaterialPageRoute<void>(builder: (_) => PrepMapScreen(prepId: prep.id)),
+    );
+    await settle(tester);
+    // Výchozí větve kolem hlavní myšlenky.
+    for (final t in ['Téma', 'Texty', 'Co si odnést', 'Kroky']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    // Hlavní myšlenka uprostřed.
+    await tester.tap(find.text('Hlavní myšlenka – klepněte a napište'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'Pastýř zná ovce');
+    await tester.tap(find.text('Uložit'));
+    await settle(tester);
+    expect(ctrl.byId(prep.id)!.idea, 'Pastýř zná ovce');
+    // Myšlenka do větve přes „+“.
+    await tester.tap(find.byTooltip('Přidat myšlenku: Texty'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'J 10,11');
+    await tester.tap(find.text('Uložit'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Přidat myšlenku: Kroky'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'Zavolat sousedovi');
+    await tester.tap(find.text('Uložit'));
+    await settle(tester);
+    final map = ctrl.byId(prep.id)!.map;
+    expect(map.firstWhere((b) => b.title == 'Texty').items, ['J 10,11']);
+    expect(find.text('Zavolat sousedovi'), findsOneWidget);
+    // Hledání v mapě.
+    await tester.tap(find.byTooltip('Hledat v mapě'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'soused');
+    await settle(tester);
+    expect(find.text('1 shoda'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zavřít'));
+    await settle(tester);
+    // Přehled (shrnutí) a převod do osnovy.
+    await tester.tap(find.text('Přehled'));
+    await settle(tester);
+    expect(find.text('• Zavolat sousedovi'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('Zobrazit nabídku'),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Převést do osnovy'));
+    await settle(tester);
+    await tester.tap(find.text('Převést do osnovy').last);
+    await settle(tester);
+    final blocks = ctrl.byId(prep.id)!.blocks;
+    expect(blocks.map((b) => b.kind), [
+      PrepBlockKind.heading,
+      PrepBlockKind.verse,
+      PrepBlockKind.heading,
+      PrepBlockKind.note,
+    ]);
+    expect(blocks[1].passage, const Passage(43, 10, 11, 11));
+    expect(blocks[3].text, 'Zavolat sousedovi');
+  });
+
   appTest('hledání z Bible ve splitu jen v polovině s Biblí', (tester) async {
     await pumpApp(tester, openBible: false);
     container.read(splitViewProvider.notifier).set(true);
@@ -671,7 +746,10 @@ void main() {
     await settle(tester);
     expect(container.read(prepProvider).single.passages, hasLength(2));
     // Pomocník: osnovy a podklady.
-    await tester.tap(find.byTooltip('Pomocník'));
+    // Na úzkém displeji je Pomocník v nabídce ⋯.
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await settle(tester);
+    await tester.tap(find.text('Pomocník'));
     await settle(tester);
     expect(find.text('Hledat'), findsWidgets);
     await tester.tap(find.text('K textu'));

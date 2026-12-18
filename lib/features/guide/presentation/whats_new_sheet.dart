@@ -7,9 +7,19 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 37;
+const whatsNewVersion = 38;
 
 const _items = [
+  (
+    Icons.bubble_chart_outlined,
+    'Myšlenková mapa k přípravě',
+    'V přípravě ikonou bublin nahoře (nebo v ⋯ vedle textu). Uprostřed '
+        'hlavní myšlenka, kolem větve Téma, Texty, Co text říká, Co si '
+        'odnést, Aplikace v životě, Kroky… Bublinou + přidáte myšlenku, '
+        'klepnutím na větev ji přejmenujete nebo změníte barvu. Hledání '
+        'zvýrazní shody (i ve všech přípravách), Přehled ukáže vše jako '
+        'seznam a jedním klepnutím z mapy uděláte osnovu.',
+  ),
   (
     Icons.view_column_outlined,
     'Kázání: bylo · teď · bude',

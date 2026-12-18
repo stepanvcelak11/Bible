@@ -711,6 +711,32 @@ abstract final class S {
   static const prepTextAll = 'Celý text';
   static const prepPreview = 'Náhled přípravy';
   static const prepIdeaMain = 'Hlavní myšlenka';
+  static const prepMap = 'Myšlenková mapa';
+  static const prepMapBeside = 'Myšlenková mapa vedle';
+  static const prepMapOverview = 'Přehled';
+  static const prepMapCenterHint = 'Hlavní myšlenka – klepněte a napište';
+  static const prepMapItemHint = 'Myšlenka…';
+  static const prepMapAddItem = 'Přidat myšlenku';
+  static const prepMapRename = 'Přejmenovat';
+  static const prepMapColor = 'Jiná barva';
+  static const prepMapDeleteBranch = 'Smazat větev';
+  static const prepMapNewBranch = 'Větev';
+  static const prepMapBranchHint = 'Nadpis – např. Modlitba, Souvislosti…';
+  static const prepMapFindVerses = 'Najít verše';
+  static const prepMapAddedVerse = 'Přidáno do větve Texty';
+  static const prepMapToOutline = 'Převést do osnovy';
+  static const prepMapToOutlineAsk =
+      'Každá větev s myšlenkami se přidá na konec přípravy jako bod, '
+      'myšlenky pod něj (místa z Bible jako verše). Mapa zůstane.';
+  static const prepMapCopy = 'Kopírovat shrnutí';
+  static const prepMapFit = 'Celá mapa na obrazovku';
+  static const prepMapSearch = 'Hledat v mapě';
+  static const prepMapSearchHint = 'Hledat v mapě…';
+  static const prepMapSearchAll = 'Ve všech přípravách';
+  static const prepMapNoHits = 'Nic nenalezeno.';
+  static String prepMapHits(int n) => n == 0
+      ? 'Nic nenalezeno'
+      : (n == 1 ? '1 shoda' : (n < 5 ? '$n shody' : '$n shod'));
   static const prepIdeaMainHint = 'O čem to kázání je – jednou větou?';
   static const prepIdeaAim = 'Co si odnést';
   static const prepIdeaAimHint = 'Co si mají lidé odnést nebo udělat?';

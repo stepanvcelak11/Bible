@@ -225,6 +225,26 @@ class PrepPreviewScreen extends ConsumerWidget {
           );
       }
     }
+    if (prep.map.any((b) => b.items.isNotEmpty)) {
+      children.addAll([
+        const Divider(height: 36),
+        Text(S.prepMap, style: theme.textTheme.titleMedium),
+        for (final b in prep.map)
+          if (b.items.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 2),
+              child: Text(
+                b.title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: _mapColor(b.color),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            for (final i in b.items) Text('• $i', style: body),
+          ],
+      ]);
+    }
     if (prep.scratch.trim().isNotEmpty) {
       children.addAll([
         const Divider(height: 36),

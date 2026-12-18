@@ -40,6 +40,7 @@ import 'prep_drag.dart';
 part 'prep_board.dart';
 part 'prep_export.dart';
 part 'prep_length.dart';
+part 'prep_map.dart';
 part 'prep_present.dart';
 part 'prep_series.dart';
 part 'prep_side.dart';
@@ -768,6 +769,7 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
         prep,
         list: list,
         wide: c.maxWidth >= 900,
+        narrow: c.maxWidth < 520,
         hasFolded: hasFolded,
         headingIds: headingIds,
       ),
@@ -779,6 +781,7 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
     Prep prep, {
     required Widget list,
     required bool wide,
+    required bool narrow,
     required bool hasFolded,
     required List<int> headingIds,
   }) {
@@ -799,10 +802,16 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
                   : outline,
             ),
           IconButton(
-            tooltip: S.prepHelper,
-            icon: const Icon(Icons.tips_and_updates_outlined),
-            onPressed: () => showPrepHelper(context, prepId),
+            tooltip: S.prepMap,
+            icon: const Icon(Icons.bubble_chart_outlined),
+            onPressed: () => openPrepMap(context, prepId),
           ),
+          if (!narrow)
+            IconButton(
+              tooltip: S.prepHelper,
+              icon: const Icon(Icons.tips_and_updates_outlined),
+              onPressed: () => showPrepHelper(context, prepId),
+            ),
           IconButton(
             tooltip: S.prepPresent,
             icon: const Icon(Icons.slideshow_outlined),
@@ -823,6 +832,7 @@ class _PrepEditorScreenState extends ConsumerState<PrepEditorScreen> {
             },
           ),
           _EditorMenu(
+            helper: narrow,
             prep: prep,
             hasFolded: hasFolded,
             canFold: headingIds.isNotEmpty,
@@ -865,12 +875,16 @@ class _EditorMenu extends ConsumerWidget {
     required this.hasFolded,
     required this.canFold,
     required this.onFoldAll,
+    this.helper = false,
   });
 
   final Prep prep;
   final bool hasFolded;
   final bool canFold;
   final VoidCallback onFoldAll;
+
+  /// Pomocník v nabídce (na úzkém displeji není v liště).
+  final bool helper;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -890,6 +904,8 @@ class _EditorMenu extends ConsumerWidget {
     return PopupMenuButton<String>(
       onSelected: (v) async {
         switch (v) {
+          case 'helper':
+            showPrepHelper(context, prepId);
           case 'fold':
             onFoldAll();
           case 'idea':
@@ -921,6 +937,8 @@ class _EditorMenu extends ConsumerWidget {
             openPrepPreviewBeside(context, ref, prepId);
           case 'scratch':
             openPrepScratchBeside(context, ref, prepId);
+          case 'map':
+            openPrepMapBeside(context, ref, prepId);
           case 'layout':
             await saveCurrentWorkspace(context, ref);
           case 'export':
@@ -951,6 +969,8 @@ class _EditorMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
+        if (helper)
+          item('helper', Icons.tips_and_updates_outlined, S.prepHelper),
         if (canFold)
           item(
             'fold',
@@ -965,6 +985,7 @@ class _EditorMenu extends ConsumerWidget {
         item('board', Icons.view_week_outlined, S.prepMenuBoard),
         item('preview', Icons.chrome_reader_mode_outlined, S.prepPreviewBeside),
         item('scratch', Icons.edit_note, S.prepScratchBeside),
+        item('map', Icons.bubble_chart_outlined, S.prepMapBeside),
         item('versions', Icons.history, S.prepVersions),
         item('rehearse', Icons.design_services_outlined, S.prepRehearsalMenu),
         item(

@@ -219,6 +219,7 @@ class Prep {
     this.scratch = '',
     this.idea = '',
     this.aim = '',
+    this.map = const [],
   });
 
   /// Čas vytvoření v ms – zároveň jedinečný identifikátor.
@@ -250,6 +251,9 @@ class Prep {
   /// Co si mají posluchači odnést / udělat.
   final String aim;
 
+  /// Myšlenková mapa: větve kolem hlavní myšlenky ([idea]).
+  final List<PrepMapBranch> map;
+
   /// První hlavní text.
   Passage? get passage => passages.firstOrNull;
 
@@ -264,6 +268,7 @@ class Prep {
     String? scratch,
     String? idea,
     String? aim,
+    List<PrepMapBranch>? map,
   }) => Prep(
     id: id,
     title: title ?? this.title,
@@ -277,6 +282,7 @@ class Prep {
     scratch: scratch ?? this.scratch,
     idea: idea ?? this.idea,
     aim: aim ?? this.aim,
+    map: map ?? this.map,
   );
 
   /// Počet slov (poznámky, body, otázky…) – pro odhad délky.
@@ -307,6 +313,7 @@ class Prep {
     if (scratch.isNotEmpty) 'scratch': scratch,
     if (idea.isNotEmpty) 'idea': idea,
     if (aim.isNotEmpty) 'aim': aim,
+    if (map.isNotEmpty) 'map': [for (final b in map) b.toJson()],
   };
 
   static Prep? fromJson(Object? json) {
@@ -357,9 +364,67 @@ class Prep {
         final String s => s,
         _ => '',
       },
+      map: [
+        if (json['map'] case final List<Object?> l)
+          for (final b in l) ?PrepMapBranch.fromJson(b),
+      ],
     );
   }
 }
+
+/// Větev myšlenkové mapy: nadpis (Téma, Texty, Aplikace…) a myšlenky.
+@immutable
+class PrepMapBranch {
+  const PrepMapBranch(this.title, {this.items = const [], this.color = 0});
+
+  final String title;
+  final List<String> items;
+
+  /// Index barvy větve.
+  final int color;
+
+  PrepMapBranch copyWith({String? title, List<String>? items, int? color}) =>
+      PrepMapBranch(
+        title ?? this.title,
+        items: items ?? this.items,
+        color: color ?? this.color,
+      );
+
+  Map<String, Object?> toJson() => {
+    't': title,
+    if (items.isNotEmpty) 'i': items,
+    if (color != 0) 'c': color,
+  };
+
+  static PrepMapBranch? fromJson(Object? json) {
+    if (json is! Map || json['t'] is! String) return null;
+    return PrepMapBranch(
+      json['t'] as String,
+      items: [
+        if (json['i'] case final List<Object?> l)
+          for (final i in l)
+            if (i is String) i,
+      ],
+      color: json['c'] is int ? json['c'] as int : 0,
+    );
+  }
+}
+
+/// Výchozí větve myšlenkové mapy (nadpis, nápověda co do ní patří).
+const prepMapDefaults = [
+  ('Téma', 'O čem to je? Klíčová slova.'),
+  ('Texty', 'Biblická místa – např. J 10,11 nebo Ž 23.'),
+  ('Co text říká', 'Kdo, co, komu, proč? Co se tam děje?'),
+  ('Co si odnést', 'Jedna věc, kterou si mají zapamatovat.'),
+  ('Aplikace v životě', 'Kde se to dotkne všedního dne?'),
+  ('Kroky', 'Konkrétní kroky na tento týden.'),
+  ('Příběhy a obrazy', 'Ilustrace, přirovnání, zážitky.'),
+  ('Otázky', 'Co lidi napadne? Na co odpovědět?'),
+];
+
+/// Nápověda k větvi (u výchozích nadpisů), jinak prázdná.
+String prepMapHint(String title) =>
+    prepMapDefaults.where((d) => d.$1 == title).firstOrNull?.$2 ?? '';
 
 /// Záznam, že se podle přípravy kázalo: kdy a kde (sbor, místo).
 @immutable
@@ -1050,6 +1115,12 @@ class PrepController extends Notifier<List<Prep>> {
     }
   }
 
+  /// Myšlenková mapa (celá; jeden krok pro Zpět).
+  void setMap(int prepId, List<PrepMapBranch> map) {
+    final prep = byId(prepId);
+    if (prep != null) update(prep.copyWith(map: map));
+  }
+
   /// Název přípravy při psaní.
   void setTitle(int prepId, String title) {
     final prep = byId(prepId);
@@ -1230,6 +1301,7 @@ class PrepController extends Notifier<List<Prep>> {
         scratch: prep.scratch,
         idea: prep.idea,
         aim: prep.aim,
+        map: prep.map,
       );
     }
     _set([

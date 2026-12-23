@@ -7,9 +7,17 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 38;
+const whatsNewVersion = 39;
 
 const _items = [
+  (
+    Icons.menu_book_outlined,
+    'Nové postupy přípravy',
+    'Mezi osnovami (při založení přípravy i v Pomocníkovi → Osnovy) je '
+        '„Od textu ke kázání“ – osm kroků od pozorného čtení po jednu '
+        'hlavní větu, rozložených do čtyř dnů – a „Zkoumání textu za 15 '
+        'minut“ pro rychlý pohled na libovolnou pasáž.',
+  ),
   (
     Icons.bubble_chart_outlined,
     'Myšlenková mapa k přípravě',

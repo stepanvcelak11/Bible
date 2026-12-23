@@ -703,6 +703,83 @@ const prepTemplates = <PrepKind, List<(String, String)>>{
 /// nebo program postavit: (název, krátký popis, body s nápovědou).
 const prepOutlines = <(String, String, List<(String, String)>)>[
   (
+    'Od textu ke kázání',
+    'Postup podle série Jiřího Bukovského: nejdřív porozumět textu tak, '
+        'jak byl myšlen, a teprve pak stavět poselství pro dnešek. Žádný '
+        'vlastní nápad „naroubovaný“ na verš. Den 1 čtení, den 2 '
+        'souvislosti, den 3 struktura a hlavní věta, den 4 kázání.',
+    [
+      (
+        'Pozorné čtení a otázky',
+        'Den 1 · Přečti pasáž 3× nahlas. Zapiš, co překvapuje, zaráží nebo '
+            'nedává hned smysl – to bývají nejlepší háčky pro kázání.',
+      ),
+      (
+        'Srovnání překladů',
+        'Den 1 · Vedle sebe 2–3 překlady. Kde se liší, bývá zajímavý '
+            'významový odstín, který jde posluchačům jednoduše vysvětlit.',
+      ),
+      (
+        'Žánr a hranice textu',
+        'Den 2 · Kde myšlenkový celek začíná a končí (ne podle čísel '
+            'kapitol)? Podobenství má jednu pointu, dopis je argumentace '
+            '(sleduj logiku), vyprávění pracuje s napětím a postavami.',
+      ),
+      (
+        'Literární kontext',
+        'Den 2 · Co předchází a co následuje? Jednou větou: jaký problém '
+            'svých čtenářů autor touto pasáží řeší?',
+      ),
+      (
+        'Dobový kontext',
+        'Den 2 · Jen reálie, které mění význam, ne zajímavosti pro efekt '
+            '(např. kdo byli celníci a farizeové v L 15).',
+      ),
+      (
+        'Křížové odkazy',
+        'Den 2 · Na jaký starší obraz text navazuje (např. pastýř ve '
+            'Starém zákoně)? Bible jako jeden velký příběh.',
+      ),
+      (
+        'Struktura textu',
+        'Den 3 · Rozkresli kostru: začátek – obrat – těžiště – závěr. Ta '
+            'určí i osnovu kázání; vrchol textu = vrchol kázání.',
+      ),
+      (
+        'Jedna hlavní věta',
+        'Den 3 · Co chtěl autor říct tehdy? Co to znamená pro nás dnes '
+            '(stejný princip, dnešní situace)?',
+      ),
+      (
+        'Úvod, dnešní paralely a aplikace',
+        'Den 4 · Teprve teď úvod, ilustrace, aplikace a závěr.',
+      ),
+    ],
+  ),
+  (
+    'Zkoumání textu za 15 minut',
+    'Rychlý postup na libovolnou pasáž – čtení, žánr, souvislosti a '
+        'hlavní pointa.',
+    [
+      (
+        '2 min · Čtení v překladech',
+        'Přečti úsek dvakrát ve 2–3 překladech. Kde se liší?',
+      ),
+      (
+        '3 min · Žánr a okolí',
+        'Jaký je to žánr? Projdi okolní odstavce – co předchází a následuje.',
+      ),
+      (
+        '5 min · Reálie a křížové odkazy',
+        'Ověř dobové reálie, které mění význam, a křížové odkazy.',
+      ),
+      (
+        '5 min · Struktura a pointa',
+        'Rozkresli stavbu textu a napiš jednu větu o hlavní pointě.',
+      ),
+    ],
+  ),
+  (
     'Výkladové kázání',
     'Text krok za krokem – kázání vychází z jednoho úseku.',
     [

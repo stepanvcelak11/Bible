@@ -522,6 +522,18 @@ void main() {
     final map = ctrl.byId(prep.id)!.map;
     expect(map.firstWhere((b) => b.title == 'Texty').items, ['J 10,11']);
     expect(find.text('Zavolat sousedovi'), findsOneWidget);
+    // Přesun myšlenky do jiné větve.
+    await tester.tap(find.text('Zavolat sousedovi'));
+    await settle(tester);
+    await tester.tap(find.text('Přesunout'));
+    await settle(tester);
+    await tester.tap(find.text('Aplikace v životě').last);
+    await settle(tester);
+    final moved = ctrl.byId(prep.id)!.map;
+    expect(moved.firstWhere((b) => b.title == 'Kroky').items, isEmpty);
+    expect(moved.firstWhere((b) => b.title == 'Aplikace v životě').items, [
+      'Zavolat sousedovi',
+    ]);
     // Hledání v mapě.
     await tester.tap(find.byTooltip('Hledat v mapě'));
     await settle(tester);

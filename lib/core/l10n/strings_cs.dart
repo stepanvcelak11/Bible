@@ -733,6 +733,8 @@ abstract final class S {
   static const prepMapSearch = 'Hledat v mapě';
   static const prepMapSearchHint = 'Hledat v mapě…';
   static const prepMapSearchAll = 'Ve všech přípravách';
+  static const prepMapMove = 'Přesunout';
+  static const prepMapMoveTo = 'Přesunout do větve';
   static const prepMapNoHits = 'Nic nenalezeno.';
   static String prepMapHits(int n) => n == 0
       ? 'Nic nenalezeno'

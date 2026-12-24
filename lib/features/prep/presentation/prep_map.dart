@@ -444,6 +444,15 @@ class _PrepMapScreenState extends ConsumerState<PrepMapScreen> {
               Navigator.of(c).pop();
             },
           ),
+          if (_map().length > 1)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.drive_file_move_outline, size: 18),
+              label: const Text(S.prepMapMove),
+              onPressed: () {
+                action = 'move';
+                Navigator.of(c).pop();
+              },
+            ),
           IconButton(
             tooltip: S.delete,
             icon: const Icon(Icons.delete_outline),
@@ -476,6 +485,40 @@ class _PrepMapScreenState extends ConsumerState<PrepMapScreen> {
         await _findVerses(old, branch);
       case 'prep':
         _toPrep(old, b.title);
+      case 'move':
+        final to = await showAppSheet<int>(
+          context: context,
+          showDragHandle: true,
+          builder: (c) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(
+                    S.prepMapMoveTo,
+                    style: Theme.of(c).textTheme.titleLarge,
+                  ),
+                ),
+                for (final (i, other) in map.indexed)
+                  if (i != branch)
+                    ListTile(
+                      leading: Icon(
+                        Icons.circle,
+                        color: _mapColor(other.color),
+                      ),
+                      title: Text(other.title),
+                      onTap: () => Navigator.of(c).pop(i),
+                    ),
+              ],
+            ),
+          ),
+        );
+        if (to == null || !mounted) return;
+        items.removeAt(item);
+        map[branch] = map[branch].copyWith(items: items);
+        map[to] = map[to].copyWith(items: [...map[to].items, old]);
+        _save(map);
     }
   }
 

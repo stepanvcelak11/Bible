@@ -7,9 +7,17 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 39;
+const whatsNewVersion = 40;
 
 const _items = [
+  (
+    Icons.timer_outlined,
+    'Zkoumání textu s časovačem',
+    'V Pomocníkovi → Osnovy má „Zkoumání textu za 15 minut“ tlačítko '
+        'S časovačem: provede vás krok za krokem s odpočtem, ke každému '
+        'kroku si zapíšete, co jste zjistili, a nakonec to vložíte do '
+        'přípravy. V myšlenkové mapě jde myšlenku přesunout do jiné větve.',
+  ),
   (
     Icons.menu_book_outlined,
     'Nové postupy přípravy',

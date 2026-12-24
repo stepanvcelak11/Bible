@@ -39,7 +39,9 @@ import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
         openPreps,
         prepShowIdeaProvider,
         PrepPresentScreen,
-        PrepMapScreen;
+        PrepMapScreen,
+        PrepTimerScreen,
+        prepOutlineTimed;
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
@@ -480,6 +482,51 @@ void main() {
     await tester.tapAt(const Offset(100, 400));
     await settle(tester);
     expect(find.textContaining('TEĎ  ·  1. Pastýř'), findsOneWidget);
+  });
+
+  appTest('příprava: zkoumání textu s časovačem', (tester) async {
+    await pumpApp(tester, openBible: false);
+    final ctrl = container.read(prepProvider.notifier);
+    final prep = ctrl.create(title: 'Studium', template: false);
+    final outline = prepOutlines.firstWhere(
+      (o) => o.$1 == 'Zkoumání textu za 15 minut',
+    );
+    expect(prepOutlineTimed(outline.$3), isTrue);
+    expect(prepOutlineTimed(prepOutlines.first.$3), isFalse);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrepTimerScreen(
+          prepId: prep.id,
+          title: outline.$1,
+          items: outline.$3,
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Čtení v překladech'), findsOneWidget);
+    expect(find.text('2:00'), findsOneWidget);
+    await tester.tap(find.text('Spustit'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1:57'), findsOneWidget);
+    await tester.tap(find.text('Pozastavit'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'ČEP a BKR se liší');
+    await tester.tap(find.text('Dál: Žánr a okolí'));
+    await settle(tester);
+    expect(find.text('3:00'), findsOneWidget);
+    await tester.tap(find.text('Vložit do přípravy').first);
+    await settle(tester);
+    final blocks = ctrl.byId(prep.id)!.blocks;
+    expect(blocks.map((b) => b.text), [
+      'Čtení v překladech',
+      'Žánr a okolí',
+      'Reálie a křížové odkazy',
+      'Struktura a pointa',
+    ]);
+    expect(blocks.first.body, 'ČEP a BKR se liší');
   });
 
   appTest('příprava: myšlenková mapa, hledání, přehled, do osnovy', (

@@ -13,3 +13,18 @@ void setThemeColor(Color color) {
     // Starší index.html bez funkce – nic.
   }
 }
+
+extension type _MediaQueryList._(JSObject _) implements JSObject {
+  external bool get matches;
+}
+
+@JS('matchMedia')
+external _MediaQueryList _matchMedia(String query);
+
+bool hasMouse() {
+  try {
+    return _matchMedia('(hover: hover) and (pointer: fine)').matches;
+  } catch (_) {
+    return false;
+  }
+}

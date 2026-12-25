@@ -7,9 +7,17 @@ import '../../../core/theme/app_theme.dart';
 import 'guide_screen.dart';
 
 /// Verze přehledu novinek – zvýšit při další velké aktualizaci.
-const whatsNewVersion = 40;
+const whatsNewVersion = 41;
 
 const _items = [
+  (
+    Icons.select_all,
+    'Kopírování textu myší',
+    'Na počítači jde text v celé aplikaci označit tažením myši a '
+        'zkopírovat (Ctrl+C nebo pravým tlačítkem → Kopírovat), pak ho '
+        'vložit kamkoli jinam. Klepnutí na verš funguje jako dřív. Vypnout '
+        'jde v Nastavení → Vybírat text myší.',
+  ),
   (
     Icons.timer_outlined,
     'Zkoumání textu s časovačem',

@@ -24,6 +24,7 @@ class BibleApp extends ConsumerWidget {
     final mode = ref.watch(readerSettingsProvider.select((s) => s.themeMode));
     final accent = ref.watch(readerSettingsProvider.select((s) => s.accent));
     final scale = ref.watch(uiScaleProvider);
+    final selectable = ref.watch(mouseSelectionProvider);
     return MaterialApp(
       title: S.appName,
       debugShowCheckedModeBanner: false,
@@ -45,11 +46,42 @@ class BibleApp extends ConsumerWidget {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => setBrowserThemeColor(color),
         );
-        return UiZoom(scale: scale, child: child!);
+        final zoomed = UiZoom(scale: scale, child: child!);
+        if (!selectable) return zoomed;
+        // Na počítači jde text všude označit myší a zkopírovat (Ctrl+C,
+        // pravé tlačítko). Vlastní Overlay – nabídka výběru je nad
+        // všemi obrazovkami.
+        return _SelectableRoot(child: zoomed);
       },
       home: const HomeShell(),
     );
   }
+}
+
+/// Celá aplikace ve [SelectionArea] s vlastním [Overlay] (nabídka a
+/// úchyty výběru jsou nad všemi obrazovkami).
+class _SelectableRoot extends StatefulWidget {
+  const _SelectableRoot({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SelectableRoot> createState() => _SelectableRootState();
+}
+
+class _SelectableRootState extends State<_SelectableRoot> {
+  late final _entry = OverlayEntry(
+    builder: (_) => SelectionArea(child: widget.child),
+  );
+
+  @override
+  void didUpdateWidget(_SelectableRoot old) {
+    super.didUpdateWidget(old);
+    if (old.child != widget.child) _entry.markNeedsBuild();
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
 }
 
 /// Náhradní aplikace pro případ, že se nepodaří připravit data.

@@ -158,6 +158,13 @@ class SettingsScreen extends ConsumerWidget {
               onChanged: ctl.setIllustrations,
             ),
             SwitchListTile(
+              secondary: const Icon(Icons.select_all),
+              title: const Text(S.mouseSelection),
+              subtitle: const Text(S.mouseSelectionHint),
+              value: ref.watch(mouseSelectionProvider),
+              onChanged: ref.read(mouseSelectionProvider.notifier).set,
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.lightbulb_outline),
               title: const Text(S.inlineNotes),
               subtitle: const Text(S.inlineNotesHint),

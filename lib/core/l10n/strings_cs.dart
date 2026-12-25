@@ -733,6 +733,10 @@ abstract final class S {
   static const prepMapSearch = 'Hledat v mapě';
   static const prepMapSearchHint = 'Hledat v mapě…';
   static const prepMapSearchAll = 'Ve všech přípravách';
+  static const mouseSelection = 'Vybírat text myší';
+  static const mouseSelectionHint =
+      'Tažením označte text a zkopírujte ho (Ctrl+C nebo pravé tlačítko). '
+      'Na počítači zapnuto. Na dotykovém displeji ho nechte vypnuté.';
   static const prepTimerOpen = 'S časovačem';
   static const prepTimerTitle = 'Časovač';
   static const prepTimerSave = 'Vložit do přípravy';

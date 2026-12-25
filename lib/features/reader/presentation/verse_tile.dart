@@ -120,6 +120,7 @@ class VerseTile extends ConsumerWidget with _VerseState {
                 ...verseTextSpans(context, initial.$2),
                 ?verseExtrasSpan(context, verse.number, settings.fontSize),
                 ...markers,
+                const TextSpan(text: ' '),
               ],
               style: verseTextStyle(context, settings),
               color: AppPalette.of(context).gold,
@@ -135,6 +136,8 @@ class VerseTile extends ConsumerWidget with _VerseState {
                   ...verseTextSpans(context, verse.text),
                   ?verseExtrasSpan(context, verse.number, settings.fontSize),
                   ...markers,
+                  // Při kopírování myší se verše nespojí.
+                  const TextSpan(text: ' '),
                 ],
               ),
               style: verseTextStyle(context, settings),

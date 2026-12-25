@@ -248,6 +248,10 @@ class _ParagraphViewState extends ConsumerState<ParagraphView> {
       }
     }
 
+    // Mezera na konci bloku: při kopírování výběru myší se odstavce
+    // nespojí („vodami. 3 I řekl…“). Na konci řádku není vidět.
+    spans.add(const TextSpan(text: ' '));
+
     // Klepnutí mimo text (konec řádku, okraj) vybere poslední verš bloku.
     // S otevřenou přípravou se verš pod prstem dá přetáhnout do ní.
     final drag = PrepDragSource.enabled(ref);

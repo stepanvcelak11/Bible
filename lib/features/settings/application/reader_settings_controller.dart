@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/install/browser_chrome.dart';
+
 import '../../../core/providers.dart';
 import '../../../domain/entities/reader_settings.dart';
 
@@ -55,3 +57,20 @@ final readerSettingsProvider =
     NotifierProvider<ReaderSettingsController, ReaderSettings>(
       ReaderSettingsController.new,
     );
+
+/// Výběr a kopírování textu myší (tažením). Na počítači zapnuto, na
+/// dotykových zařízeních vypnuto – tam se verše vybírají klepnutím.
+class MouseSelection extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.read(appPreferencesProvider).mouseSelection ?? deviceHasMouse;
+
+  void set(bool value) {
+    state = value;
+    ref.read(appPreferencesProvider).setMouseSelection(value);
+  }
+}
+
+final mouseSelectionProvider = NotifierProvider<MouseSelection, bool>(
+  MouseSelection.new,
+);

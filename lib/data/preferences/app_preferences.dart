@@ -110,6 +110,11 @@ class AppPreferences {
   Future<void> setPrepWordsPerMinute(int value) =>
       _prefs.setInt('prep.wpm', value);
 
+  /// Vybírat a kopírovat text myší (null = podle zařízení).
+  bool? get mouseSelection => _prefs.getBool('ui.mouseSelection');
+  Future<void> setMouseSelection(bool value) =>
+      _prefs.setBool('ui.mouseSelection', value);
+
   /// Ukazovat v přípravě pole „Hlavní myšlenka“.
   bool get prepShowIdea => _prefs.getBool('prep.showIdea') ?? true;
   Future<void> setPrepShowIdea(bool value) =>

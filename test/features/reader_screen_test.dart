@@ -538,7 +538,11 @@ void main() {
     tester.view.physicalSize = const Size(2400, 1600);
     tester.view.devicePixelRatio = 2;
     final ctrl = container.read(prepProvider.notifier);
-    final prep = ctrl.create(title: 'Pastýř', template: false);
+    final prep = ctrl.create(
+      title: 'Pastýř',
+      template: false,
+      passages: const [Passage(43, 3, 16, 16)],
+    );
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav.push(
       MaterialPageRoute<void>(builder: (_) => PrepMapScreen(prepId: prep.id)),
@@ -567,7 +571,11 @@ void main() {
     await tester.tap(find.text('Uložit'));
     await settle(tester);
     final map = ctrl.byId(prep.id)!.map;
-    expect(map.firstWhere((b) => b.title == 'Texty').items, ['J 10,11']);
+    // Texty přípravy jsou ve větvi Texty rovnou.
+    expect(map.firstWhere((b) => b.title == 'Texty').items, [
+      'Jan 3,16',
+      'J 10,11',
+    ]);
     expect(find.text('Zavolat sousedovi'), findsOneWidget);
     // Přesun myšlenky do jiné větve.
     await tester.tap(find.text('Zavolat sousedovi'));
@@ -604,15 +612,16 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Převést do osnovy').last);
     await settle(tester);
-    final blocks = ctrl.byId(prep.id)!.blocks;
+    final blocks = ctrl.byId(prep.id)!.blocks.skip(1).toList();
     expect(blocks.map((b) => b.kind), [
       PrepBlockKind.heading,
+      PrepBlockKind.verse,
       PrepBlockKind.verse,
       PrepBlockKind.heading,
       PrepBlockKind.note,
     ]);
-    expect(blocks[1].passage, const Passage(43, 10, 11, 11));
-    expect(blocks[3].text, 'Zavolat sousedovi');
+    expect(blocks[2].passage, const Passage(43, 10, 11, 11));
+    expect(blocks[4].text, 'Zavolat sousedovi');
   });
 
   appTest('hledání z Bible ve splitu jen v polovině s Biblí', (tester) async {

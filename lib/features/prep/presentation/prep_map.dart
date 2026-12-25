@@ -17,11 +17,20 @@ const _mapColors = [
 Color _mapColor(int i) => _mapColors[i % _mapColors.length];
 
 /// Mapa přípravy: uložená, nebo výchozí větve (zatím prázdné).
-List<PrepMapBranch> prepMapOf(Prep prep) => prep.map.isNotEmpty
+/// Mapa přípravy; prázdná začne výchozími větvemi a ve větvi Texty jsou
+/// rovnou biblická místa přípravy (popisky přes [label]).
+List<PrepMapBranch> prepMapOf(Prep prep, {String Function(Passage)? label}) =>
+    prep.map.isNotEmpty
     ? prep.map
     : [
         for (final (i, (t, _)) in prepMapDefaults.indexed)
-          PrepMapBranch(t, color: i),
+          PrepMapBranch(
+            t,
+            color: i,
+            items: i == 1 && label != null
+                ? [for (final p in prep.passages) label(p)]
+                : const [],
+          ),
       ];
 
 void openPrepMap(BuildContext context, int prepId) => Navigator.of(
@@ -220,7 +229,8 @@ class _PrepMapScreenState extends ConsumerState<PrepMapScreen> {
     super.dispose();
   }
 
-  List<PrepMapBranch> _map() => prepMapOf(_c.byId(prepId)!);
+  List<PrepMapBranch> _map() =>
+      prepMapOf(_c.byId(prepId)!, label: (p) => passageLabel(ref, p));
 
   void _save(List<PrepMapBranch> map) => _c.setMap(prepId, map);
 
@@ -981,7 +991,7 @@ class _PrepMapScreenState extends ConsumerState<PrepMapScreen> {
       prepProvider.select((l) => l.where((p) => p.id == prepId).firstOrNull),
     );
     if (prep == null) return Scaffold(appBar: AppBar());
-    final map = prepMapOf(prep);
+    final map = prepMapOf(prep, label: (p) => passageLabel(ref, p));
     final hits = _query.isEmpty
         ? 0
         : (_matches(prep.idea) ? 1 : 0) +

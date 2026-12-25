@@ -472,15 +472,20 @@ const feastVerses = <String, (int, int, int)>{
   'lastsunday': (66, 21, 5),
 };
 
+/// Svátek církevního roku, který připadá na [date] (id), jinak null.
+String? feastOn(DateTime date) {
+  final day = DateTime(date.year, date.month, date.day);
+  for (final MapEntry(key: id, value: d) in ChurchYear.of(day).feasts.entries) {
+    if (d == day) return id;
+  }
+  return null;
+}
+
 /// Verš dne – stejný po celý den, každý den jiný. O svátcích církevního
 /// roku (Boží hod, Velký pátek, Velikonoce…) verš ke svátku.
 VerseRef verseOfDay(DateTime date) {
-  final day = DateTime(date.year, date.month, date.day);
-  for (final MapEntry(key: id, value: d) in ChurchYear.of(day).feasts.entries) {
-    if (d != day) continue;
-    if (feastVerses[id] case (final b, final c, final v)) {
-      return VerseRef(b, c, v);
-    }
+  if (feastVerses[feastOn(date)] case (final b, final c, final v)) {
+    return VerseRef(b, c, v);
   }
   final start = DateTime(date.year);
   final dayOfYear = DateTime(

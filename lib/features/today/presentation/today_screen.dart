@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../settings/application/ui_visibility.dart';
 import '../../shell/quick_access.dart';
 import 'calendar_screen.dart';
+import '../../content/presentation/church_year_screen.dart';
 
 import 'package:share_plus/share_plus.dart';
 
@@ -271,6 +272,10 @@ class _VerseOfDayCard extends ConsumerWidget {
     final book = ref.watch(bookByIdProvider(target.bookId));
     final abbr = ref.watch(primaryTranslationProvider).abbreviation;
     final citation = Citation.single(book.name, target);
+    final feastId = feastOn(DateTime.now());
+    final feast = feastId == null
+        ? null
+        : ref.watch(churchYearProvider).value?.$2[feastId]?.name;
 
     return Container(
       decoration: BoxDecoration(
@@ -321,6 +326,21 @@ class _VerseOfDayCard extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (feast != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => openChurchYear(context),
+                      child: Text(
+                        feast,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: palette.onHero.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 14),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),

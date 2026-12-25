@@ -75,6 +75,8 @@ void main() {
     expect(verseOfDay(DateTime(2027, 3, 28)), const VerseRef(40, 28, 6));
     // Obyčejný den – ze seznamu veršů dne.
     expect(verseOfDay(DateTime(2027, 2, 10)), isNot(const VerseRef(42, 2, 11)));
+    expect(feastOn(DateTime(2026, 12, 25, 23)), 'christmas');
+    expect(feastOn(DateTime(2027, 2, 10)), isNull);
     for (final id in feastVerses.keys) {
       expect(ChurchYear.of(DateTime(2027)).feasts.containsKey(id), isTrue);
     }

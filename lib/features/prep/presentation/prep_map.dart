@@ -77,6 +77,32 @@ const _branchSize = Size(160, 58);
 const _itemSize = Size(176, 70);
 const _addSize = Size(44, 44);
 
+/// Obdélníky všech bublin mapy (střed, větve, myšlenky, „+“) – pro testy.
+@visibleForTesting
+List<Rect> prepMapBubbleRects(List<PrepMapBranch> map) {
+  final l = _MapLayout(map);
+  return [
+    Rect.fromCenter(
+      center: l.center,
+      width: _centerSize.width,
+      height: _centerSize.height,
+    ),
+    for (final b in l.branches)
+      Rect.fromCenter(
+        center: b,
+        width: _branchSize.width,
+        height: _branchSize.height,
+      ),
+    for (final items in l.itemsRaw)
+      for (final (j, p) in items.indexed)
+        Rect.fromCenter(
+          center: p,
+          width: j == items.length - 1 ? _addSize.width : _itemSize.width,
+          height: j == items.length - 1 ? _addSize.height : _itemSize.height,
+        ),
+  ];
+}
+
 class _MapLayout {
   _MapLayout(List<PrepMapBranch> map) {
     final n = math.max(map.length, 1);
@@ -84,11 +110,43 @@ class _MapLayout {
     // Větve tak daleko, aby se vešly vedle sebe.
     final r1 = math.max(200.0, n * (_branchSize.width + 30) / (2 * math.pi));
     final raw = <Offset>[];
+    Offset at(double r, double angle) =>
+        Offset(math.cos(angle) * r, math.sin(angle) * r);
+    // Obsazená místa – každá další bublina se posouvá od středu, dokud
+    // nic nepřekrývá (mezera 12 px).
+    final taken = <Rect>[
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: _centerSize.width + 24,
+        height: _centerSize.height + 24,
+      ),
+    ];
+    Rect box(Offset c, Size size) => Rect.fromCenter(
+      center: c,
+      width: size.width + 12,
+      height: size.height + 12,
+    );
+    for (var i = 0; i < map.length; i++) {
+      final c = at(r1, -math.pi / 2 + sector * i);
+      raw.add(c);
+      taken.add(box(c, _branchSize));
+    }
+    Offset free(Offset wanted, Size size) {
+      final dir = wanted.distance == 0
+          ? const Offset(0, 1)
+          : wanted / wanted.distance;
+      var p = wanted;
+      for (var k = 0; k < 400; k++) {
+        final r = box(p, size);
+        if (!taken.any((t) => t.overlaps(r))) break;
+        p += dir * 8;
+      }
+      taken.add(box(p, size));
+      return p;
+    }
+
     for (final (i, b) in map.indexed) {
       final a = -math.pi / 2 + sector * i;
-      Offset at(double r, double angle) =>
-          Offset(math.cos(angle) * r, math.sin(angle) * r);
-      raw.add(at(r1, a));
       final items = <Offset>[];
       // Myšlenky v řadách (obloucích) – kolik se do výseče vejde.
       var placed = 0;
@@ -115,7 +173,13 @@ class _MapLayout {
         final inRow = math.min(fit, count - placed);
         final step = (_itemSize.width + 14) / r;
         for (var j = 0; j < inRow; j++) {
-          items.add(at(r, a + (j - (inRow - 1) / 2) * step));
+          final last = placed + j == count - 1;
+          items.add(
+            free(
+              at(r, a + (j - (inRow - 1) / 2) * step),
+              last ? _addSize : _itemSize,
+            ),
+          );
         }
         placed += inRow;
         row++;
@@ -725,9 +789,16 @@ class _PrepMapScreenState extends ConsumerState<PrepMapScreen> {
           onTap: onTap,
           child: SizedBox.fromSize(
             size: size,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Center(child: child),
+            // Text nikdy nepřeteče přes okraj bubliny (ani při větším
+            // písmu v systému).
+            child: ClipRect(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                child: Center(child: child),
+              ),
             ),
           ),
         ),

@@ -41,7 +41,8 @@ import 'package:bible_reader/features/prep/presentation/prep_screen.dart'
         PrepPresentScreen,
         PrepMapScreen,
         PrepTimerScreen,
-        prepOutlineTimed;
+        prepOutlineTimed,
+        prepMapBubbleRects;
 
 import 'package:bible_reader/features/settings/application/ui_visibility.dart';
 
@@ -482,6 +483,30 @@ void main() {
     await tester.tapAt(const Offset(100, 400));
     await settle(tester);
     expect(find.textContaining('TEĎ  ·  1. Pastýř'), findsOneWidget);
+  });
+
+  test('myšlenková mapa: bubliny se nepřekrývají ani při plné mapě', () {
+    for (final branches in [3, 8, 12]) {
+      for (final perBranch in [0, 1, 4, 9]) {
+        final map = [
+          for (var i = 0; i < branches; i++)
+            PrepMapBranch(
+              'Větev $i',
+              items: [for (var j = 0; j < perBranch; j++) 'Myšlenka $j'],
+            ),
+        ];
+        final rects = prepMapBubbleRects(map);
+        for (var a = 0; a < rects.length; a++) {
+          for (var b = a + 1; b < rects.length; b++) {
+            expect(
+              rects[a].overlaps(rects[b]),
+              isFalse,
+              reason: '$branches větví × $perBranch: $a a $b',
+            );
+          }
+        }
+      }
+    }
   });
 
   appTest('příprava: zkoumání textu s časovačem', (tester) async {

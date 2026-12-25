@@ -103,12 +103,6 @@ Future<String> _exportText(WidgetRef ref, Prep prep) async {
         out.writeln(b.text);
     }
   }
-  if (prep.map.any((b) => b.items.isNotEmpty)) {
-    out
-      ..writeln()
-      ..writeln(S.prepMap.toUpperCase())
-      ..writeln(prepMapSummary(prep.copyWith(idea: '')));
-  }
   return out.toString().trim();
 }
 
@@ -181,18 +175,6 @@ Future<String> exportPrepHtml(WidgetRef ref, Prep prep) async {
     }
   }
   if (open) body.writeln('</section>');
-  if (prep.map.any((b) => b.items.isNotEmpty)) {
-    body.writeln('<section><h2>${_esc(S.prepMap)}</h2>');
-    for (final b in prep.map) {
-      if (b.items.isEmpty) continue;
-      body.writeln('<p><b>${_esc(b.title)}</b></p><ul>');
-      for (final i in b.items) {
-        body.writeln('<li>${_esc(i)}</li>');
-      }
-      body.writeln('</ul>');
-    }
-    body.writeln('</section>');
-  }
   return '''<!doctype html>
 <html lang="cs"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -734,6 +734,7 @@ abstract final class S {
   static const prepMapSearchHint = 'Hledat v mapě…';
   static const prepMapSearchAll = 'Ve všech přípravách';
   static const prepTimerOpen = 'S časovačem';
+  static const prepTimerTitle = 'Časovač';
   static const prepTimerSave = 'Vložit do přípravy';
   static const prepTimerSaved = 'Body s poznámkami jsou v přípravě';
   static const prepTimerStart = 'Spustit';

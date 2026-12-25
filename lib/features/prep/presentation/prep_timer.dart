@@ -136,7 +136,7 @@ class _PrepTimerScreenState extends ConsumerState<PrepTimerScreen> {
         _left;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: const Text(S.prepTimerTitle),
         actions: [
           TextButton(onPressed: _save, child: const Text(S.prepTimerSave)),
         ],
@@ -145,6 +145,11 @@ class _PrepTimerScreenState extends ConsumerState<PrepTimerScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
+            Text(
+              widget.title,
+              style: theme.textTheme.titleSmall?.copyWith(color: palette.muted),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 for (final (i, s) in _steps.indexed)

@@ -2953,37 +2953,40 @@ class _HelperOutline extends ConsumerWidget {
                   const SizedBox(height: 4),
                   for (final (t, _) in items)
                     Text('•  $t', style: theme.textTheme.bodySmall),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    children: [
-                      if (prepOutlineTimed(items))
-                        TextButton.icon(
-                          icon: const Icon(Icons.timer_outlined),
-                          label: const Text(S.prepTimerOpen),
-                          onPressed: () => openPrepTimer(
-                            context,
-                            prepId: prepId,
-                            title: title,
-                            items: items,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      children: [
+                        if (prepOutlineTimed(items))
+                          TextButton.icon(
+                            icon: const Icon(Icons.timer_outlined),
+                            label: const Text(S.prepTimerOpen),
+                            onPressed: () => openPrepTimer(
+                              context,
+                              prepId: prepId,
+                              title: title,
+                              items: items,
+                            ),
                           ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.playlist_add),
+                          label: const Text(S.prepInsertOutline),
+                          onPressed: () {
+                            final c = ref.read(prepProvider.notifier);
+                            for (final (t, hint) in items) {
+                              c.addBlock(
+                                prepId,
+                                PrepBlockKind.heading,
+                                text: t,
+                                hint: hint,
+                              );
+                            }
+                            _added(context);
+                          },
                         ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.playlist_add),
-                        label: const Text(S.prepInsertOutline),
-                        onPressed: () {
-                          final c = ref.read(prepProvider.notifier);
-                          for (final (t, hint) in items) {
-                            c.addBlock(
-                              prepId,
-                              PrepBlockKind.heading,
-                              text: t,
-                              hint: hint,
-                            );
-                          }
-                          _added(context);
-                        },
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

@@ -70,6 +70,8 @@ void main() {
           for (final l in [...n.spouses, ...n.children])
             if (l.ref != null) 'rodokmen ${n.name} – ${l.name}': l.ref!,
         },
+        for (final MapEntry(key: id, value: (b, c, v)) in feastVerses.entries)
+          'verš svátku $id': VerseRef(b, c, v),
         for (var d = 0; d < 400; d++)
           'verš dne $d': verseOfDay(DateTime(2025).add(Duration(days: d))),
       };

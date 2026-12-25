@@ -1,3 +1,5 @@
+import 'package:bible_reader/domain/entities/bible_entities.dart';
+import 'package:bible_reader/domain/services/bible_content.dart';
 import 'package:bible_reader/domain/services/church_year.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,5 +66,17 @@ void main() {
     expect(list.length, 23);
     expect(list.last.$2.isBefore(DateTime(2027, 10, 28)), isTrue);
     expect(list.map((e) => e.$1), contains('easter'));
+  });
+
+  test('o svátcích je verš dne ke svátku', () {
+    expect(verseOfDay(DateTime(2026, 12, 25, 9)), const VerseRef(42, 2, 11));
+    // Velký pátek 2027 (Velikonoce 28. 3.).
+    expect(verseOfDay(DateTime(2027, 3, 26)), const VerseRef(23, 53, 5));
+    expect(verseOfDay(DateTime(2027, 3, 28)), const VerseRef(40, 28, 6));
+    // Obyčejný den – ze seznamu veršů dne.
+    expect(verseOfDay(DateTime(2027, 2, 10)), isNot(const VerseRef(42, 2, 11)));
+    for (final id in feastVerses.keys) {
+      expect(ChurchYear.of(DateTime(2027)).feasts.containsKey(id), isTrue);
+    }
   });
 }

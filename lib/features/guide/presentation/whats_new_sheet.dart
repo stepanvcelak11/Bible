@@ -16,7 +16,10 @@ const _items = [
     'V Pomocníkovi → Osnovy má „Zkoumání textu za 15 minut“ tlačítko '
         'S časovačem: provede vás krok za krokem s odpočtem, ke každému '
         'kroku si zapíšete, co jste zjistili, a nakonec to vložíte do '
-        'přípravy. V myšlenkové mapě jde myšlenku přesunout do jiné větve.',
+        'přípravy. V myšlenkové mapě jde myšlenku přesunout do jiné větve '
+        'a nová mapa má ve větvi Texty rovnou texty přípravy. O svátcích '
+        '(Boží hod, Velký pátek, Velikonoce, Letnice…) je verš dne ke '
+        'svátku.',
   ),
   (
     Icons.menu_book_outlined,

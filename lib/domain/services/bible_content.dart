@@ -1,4 +1,5 @@
 import '../entities/bible_entities.dart';
+import 'church_year.dart';
 
 /// Skupina biblických knih (pro přehledný výběr knihy).
 class BookCategory {
@@ -443,8 +444,44 @@ const _versesOfDay = [
   (18, 19, 25),
 ];
 
-/// Verš dne – stejný po celý den, každý den jiný.
+/// Verše dne pro svátky církevního roku (id jako v [ChurchYear.feasts]);
+/// ověřeno proti BKR.
+const feastVerses = <String, (int, int, int)>{
+  'advent1': (45, 13, 12),
+  'christmas': (42, 2, 11),
+  'epiphany': (40, 2, 10),
+  'baptism': (40, 3, 17),
+  'presentation': (42, 2, 32),
+  'annunciation': (42, 1, 38),
+  'ash': (29, 2, 13),
+  'palm': (40, 21, 9),
+  'thursday': (43, 13, 34),
+  'friday': (23, 53, 5),
+  'saturday': (19, 16, 10),
+  'easter': (40, 28, 6),
+  'ascension': (44, 1, 8),
+  'pentecost': (44, 2, 4),
+  'trinity': (40, 28, 19),
+  'cyrilmethod': (45, 10, 15),
+  'hus': (43, 8, 32),
+  'transfiguration': (40, 17, 5),
+  'thanksgiving': (5, 8, 10),
+  'reformation': (45, 1, 17),
+  'allsaints': (58, 12, 1),
+  'allsouls': (43, 14, 2),
+  'lastsunday': (66, 21, 5),
+};
+
+/// Verš dne – stejný po celý den, každý den jiný. O svátcích církevního
+/// roku (Boží hod, Velký pátek, Velikonoce…) verš ke svátku.
 VerseRef verseOfDay(DateTime date) {
+  final day = DateTime(date.year, date.month, date.day);
+  for (final MapEntry(key: id, value: d) in ChurchYear.of(day).feasts.entries) {
+    if (d != day) continue;
+    if (feastVerses[id] case (final b, final c, final v)) {
+      return VerseRef(b, c, v);
+    }
+  }
   final start = DateTime(date.year);
   final dayOfYear = DateTime(
     date.year,
